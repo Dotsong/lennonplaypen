@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Lennon's Playpen</title>
+<meta name="claude:search" content="A first-person 3D sandbox game. You are Lennon, shrunk down tiny inside a backyard sandbox, digging and piling sand with a red toy shovel among giant toy trucks, towering grass, dandelions and bugs as big as you. Cel-shaded with ink outlines, like a storybook. Dig for lost treasures, build piles, climb the toys.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Quicksand:wght@500;600;700&family=Patrick+Hand&display=swap">
+<style>
+/* VOICE occasion: a child's game, bright and storybook
+   IDEA the series' title card and glass HUD over a live cel-shaded world (Maleficium, Trail to the Top)
+   PICTURE the sandbox itself, full screen, seen from Lennon's eyes
+   COLOUR night-glass UI over the scene; shovel red leads, sand gold supports
+   TYPE Young Serif display + Quicksand UI + Patrick Hand for keys and notes
+   LAYOUT full-bleed scene; title card low; Lennon's card top left, things to do top right, keys low left */
+:root{
+  --ink:#fff6ec;
+  --ink-soft:rgba(255,246,236,.78);
+  --glass:rgba(22,18,52,.46);
+  --glass-edge:rgba(255,226,200,.28);
+  --accent:#ffc9a8;
+  --shovel:#ff6a4d;
+  --sand:#f3d39a;
+  --night:#0e0d2a;
+  --scrim:rgba(14,12,40,.8);
+  --hand:"Patrick Hand", "Comic Sans MS", "Marker Felt", cursive;
+  --display:"Young Serif", Georgia, "Times New Roman", serif;
+  --ui:"Quicksand", "Trebuchet MS", system-ui, sans-serif;
+  color-scheme:dark;
+}
+html,body,button{touch-action:manipulation}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ink);font-family:var(--ui)}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+button{font:600 1rem/1 var(--ui);color:var(--ink);background:var(--glass);border:1px solid var(--glass-edge);border-radius:999px;padding:.8rem 1.3rem;cursor:pointer;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);letter-spacing:.02em;transition:background .3s,border-color .3s}
+button:hover{background:rgba(60,48,110,.6);border-color:rgba(255,226,200,.55)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+[hidden]{display:none!important}
+
+/* the title card */
+.intro{position:fixed;left:0;right:0;bottom:0;z-index:6;
+  padding-left:max(24px, calc(env(safe-area-inset-left, 0px) + 16px));padding-right:max(24px, calc(env(safe-area-inset-right, 0px) + 16px));
+  padding-top:20vh;padding-bottom:calc(34px + env(safe-area-inset-bottom, 0px));
+  background:linear-gradient(to bottom, rgba(14,12,40,0), var(--scrim) 60%);transition:opacity .9s ease}
+.intro.gone{opacity:0;pointer-events:none}
+.intro-in{max-width:40rem;display:flex;flex-direction:column;gap:.9rem;align-items:flex-start}
+.kicker{font:400 1.15rem/1 var(--hand);color:var(--accent);letter-spacing:.04em}
+h1{font:400 clamp(2.3rem,7vw,4rem)/1.02 var(--display);margin:0;text-wrap:balance;text-shadow:0 2px 18px rgba(14,12,40,.5)}
+h1 em{font-style:normal;color:var(--shovel)}
+.lede{font:500 1.02rem/1.5 var(--ui);color:var(--ink-soft);margin:0;max-width:34rem}
+.begin{background:var(--shovel);color:#2a1424;border-color:transparent;font-weight:700;padding:.95rem 1.6rem}
+.begin:hover{background:#ff8a72;border-color:transparent}
+.loading{font:400 1rem/1 var(--hand);color:var(--ink-soft)}
+
+/* the key legend */
+.keys{position:fixed;z-index:4;left:max(16px, env(safe-area-inset-left, 0px));bottom:calc(16px + env(safe-area-inset-bottom, 0px));
+  display:grid;grid-template-columns:auto auto;gap:.32rem .7rem;align-items:center;
+  background:var(--glass);border:1px solid var(--glass-edge);border-radius:16px;padding:.7rem .9rem;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font:600 .82rem/1.1 var(--ui);color:var(--ink-soft);transition:opacity .6s}
+.keys kbd,.hint kbd,.todo kbd{font:400 .9rem/1 var(--hand);color:var(--ink);background:rgba(255,246,236,.12);border:1px solid var(--glass-edge);border-radius:7px;padding:.22rem .45rem;justify-self:start;white-space:nowrap}
+.gone{opacity:0!important;pointer-events:none!important}
+.note{position:fixed;z-index:4;top:calc(14px + env(safe-area-inset-top, 0px));left:0;right:0;text-align:center;pointer-events:none;padding:0 16px;
+  font:400 1.05rem/1.2 var(--hand);color:var(--ink);text-shadow:0 1px 10px rgba(14,12,40,.8);transition:opacity .6s}
+
+/* Lennon's card: what is on the shovel, and the treasures found so far */
+.hud{position:fixed;z-index:4;top:calc(14px + env(safe-area-inset-top, 0px));left:max(16px, env(safe-area-inset-left, 0px));box-sizing:border-box;width:15.5rem;
+  background:var(--glass);border:1px solid var(--glass-edge);border-radius:16px;padding:.65rem .8rem;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:opacity .6s}
+.hud-h{display:flex;justify-content:space-between;align-items:baseline;font:400 1.15rem/1 var(--hand)}
+.hud-h b{font:700 .78rem/1 var(--ui);color:var(--sand)}
+.load{display:flex;align-items:center;gap:.5rem;margin-top:.5rem;font:600 .8rem/1.1 var(--ui);color:var(--ink-soft)}
+.load i{flex:none;width:1.5rem;height:1.5rem;border-radius:50%;background:rgba(14,12,40,.55);border:1px solid var(--glass-edge);position:relative;overflow:hidden}
+.load i::after{content:"";position:absolute;left:0;right:0;bottom:0;height:0;background:var(--sand);transition:height .25s}
+.load.full i::after{height:62%}
+.load.full b{color:var(--sand)}
+.finds{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:.55rem}
+.find{aspect-ratio:1;border-radius:7px;background:rgba(14,12,40,.5) center/78% no-repeat;border:1px solid rgba(255,226,200,.16);filter:brightness(0) opacity(.28)}
+.find.got{filter:none;background-color:rgba(255,246,236,.16);border-color:rgba(255,226,200,.42);animation:pop .5s ease}
+.finds-l{display:flex;justify-content:space-between;font:600 .7rem/1 var(--ui);color:var(--ink-soft);margin-top:.3rem;font-variant-numeric:tabular-nums}
+@keyframes pop{0%{transform:scale(.3)}60%{transform:scale(1.28)}100%{transform:scale(1)}}
+
+/* things to do */
+.todo{position:fixed;z-index:4;top:calc(14px + env(safe-area-inset-top, 0px));right:max(16px, env(safe-area-inset-right, 0px));width:15.5rem;box-sizing:border-box;
+  background:var(--glass);border:1px solid var(--glass-edge);border-radius:16px;padding:.65rem .8rem;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:opacity .6s}
+.todo-h{display:flex;justify-content:space-between;align-items:center;font:400 1.15rem/1 var(--hand);gap:.5rem;white-space:nowrap}
+.todo-h button{padding:.25rem .55rem;font:400 .85rem/1 var(--hand);border-radius:8px}
+.todo ul{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.36rem}
+.todo li{display:flex;gap:.5rem;align-items:flex-start;font:600 .8rem/1.25 var(--ui);color:var(--ink-soft)}
+.todo li::before{content:"";flex:none;width:.95rem;height:.95rem;margin-top:.02rem;border-radius:5px;border:1.5px solid rgba(255,226,200,.5);box-sizing:border-box}
+.todo li.done{color:var(--ink)}
+.todo li.done::before{background:var(--shovel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%232a1424' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat;border-color:transparent}
+.todo.shut ul{display:none}
+
+/* the aim: a small dot, and a word under it saying what the shovel would do */
+.aim{position:fixed;z-index:3;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 1.5px rgba(14,12,40,.6);pointer-events:none;transition:opacity .3s}
+.hint{position:fixed;z-index:4;left:0;right:0;bottom:calc(24% + env(safe-area-inset-bottom, 0px));text-align:center;pointer-events:none;padding:0 16px;
+  font:600 1.02rem/1.2 var(--ui);color:var(--ink);text-shadow:0 1px 10px rgba(14,12,40,.9),0 0 3px rgba(14,12,40,.8);transition:opacity .25s}
+.hint kbd{margin-right:.4rem}
+.toast{position:fixed;z-index:5;left:0;right:0;top:22%;text-align:center;pointer-events:none;padding:0 16px;
+  font:400 clamp(1.5rem,5vw,2.3rem)/1.1 var(--display);color:var(--ink);text-shadow:0 2px 16px rgba(14,12,40,.9),0 0 4px rgba(14,12,40,.9);opacity:0;transition:opacity .4s}
+.toast small{display:block;margin-top:.45rem;font:400 1.15rem/1.2 var(--hand);color:var(--accent)}
+.toast.on{opacity:1}
+
+/* touch controls: only on a touch screen */
+.pad{position:fixed;z-index:4;bottom:calc(22px + env(safe-area-inset-bottom, 0px));display:none}
+.touch .pad{display:block}
+.touch .keys,.touch .note{display:none}
+#stick{left:max(22px, calc(env(safe-area-inset-left, 0px) + 12px));width:124px;height:124px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-edge);touch-action:none}
+#nub{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,246,236,.3);border:1px solid var(--glass-edge)}
+#acts{right:max(18px, calc(env(safe-area-inset-right, 0px) + 10px));display:none;grid-template-columns:auto auto;gap:10px;justify-items:end}
+.touch #acts{display:grid}
+#acts button{width:72px;height:72px;padding:0;border-radius:50%;font:400 1.05rem/1 var(--hand);touch-action:none}
+#acts #tDig{background:rgba(255,106,77,.55)}
+#acts #tDrop{background:rgba(243,211,154,.45)}
+@media (max-width:640px){ .hud,.todo{width:11.6rem} .todo li{font-size:.74rem} .hint{bottom:calc(200px + env(safe-area-inset-bottom, 0px))} }
+@media (max-width:440px){ .hud{width:10.4rem} .todo{width:auto} .todo:not(.shut){width:min(15.5rem,calc(100vw - 32px));z-index:5} }
+.touch .hint{bottom:calc(250px + env(safe-area-inset-bottom, 0px))}
+@media (prefers-reduced-motion: reduce){ .intro,.keys,.note,.hint,.hud,.todo,.toast{transition:none} .find.got{animation:none} }
+</style>
+</head>
+<body>
+
+<canvas id="scene" aria-label="A giant sandbox seen through Lennon's eyes"></canvas>
+
+<div class="intro" id="intro">
+  <div class="intro-in">
+    <div class="kicker">At the bottom of the garden</div>
+    <h1><em>Lennon's</em> Playpen</h1>
+    <p class="lede">Lennon is very, very small today, and the sandbox is very, very big. Grab the red shovel: dig, pile and pat the sand, climb the toy trucks, meet the bugs, and find the eight things lost in the sand.</p>
+    <button class="begin" id="beginBtn" type="button" disabled><span class="loading">Filling the sandbox…</span></button>
+  </div>
+</div>
+
+<div class="note gone" id="note">Click the sandbox to look around with the mouse. Esc lets it go.</div>
+<div class="aim gone" id="aim"></div>
+<div class="hint gone" id="hint" aria-live="polite"></div>
+<div class="toast" id="toast" aria-live="polite"></div>
+
+<div class="hud gone" id="hud" aria-label="Lennon">
+  <div class="hud-h"><span>Lennon</span><b id="hgt">on the sand</b></div>
+  <div class="load" id="load"><i></i><span>Shovel: <b id="loadTxt">empty</b></span></div>
+  <div class="finds" id="finds"></div>
+  <div class="finds-l"><span>Lost in the sand</span><span id="findCount">0 / 8</span></div>
+</div>
+
+<div class="todo gone" id="todo" aria-label="Things to do">
+  <div class="todo-h"><span>Things to do</span><button type="button" id="todoBtn" aria-expanded="true">Hide</button></div>
+  <ul id="todoList"></ul>
+</div>
+
+<div class="keys gone" id="keys" aria-label="Controls">
+  <kbd>W A S D</kbd><span>Walk</span>
+  <kbd>Shift</kbd><span>Run</span>
+  <kbd>Space</kbd><span>Jump</span>
+  <kbd>Mouse</kbd><span>Look</span>
+  <kbd>Left click</kbd><span>Dig (hold to keep digging)</span>
+  <kbd>Right click</kbd><span>Tip the sand out</span>
+  <kbd>F</kbd><span>Pat the sand down</span>
+  <kbd>M</kbd><span>Sound on or off</span>
+</div>
+
+<div class="pad" id="stick"><div id="nub"></div></div>
+<div class="pad" id="acts">
+  <button id="tPat" type="button">Pat</button>
+  <button id="tJump" type="button">Jump</button>
+  <button id="tDrop" type="button">Tip</button>
+  <button id="tDig" type="button">Dig</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+'use strict';

@@ -1,0 +1,68 @@
+# Lennon's Playpen
+
+A first-person sandbox game. Lennon has been shrunk about a hundred times over and is standing in the backyard sandbox with his red plastic toy shovel. Toy trucks are the size of houses, the grass outside the boards goes up like a forest, and the bugs are as big as he is.
+
+Open `index.html` in a browser. It is a single file: it loads [three.js r128](https://cdnjs.com/libraries/three.js/r128) and three Google Fonts from the web, and everything else, every texture and every sound, is made in the page.
+
+The look is Maleficium's cel style: light in three hard bands (`celRamp`), detail painted onto simple shapes as flat-color canvases, an ink line round things (`inkMat`, the screen-space line from the arena's forest), and the same title card, glass HUD and type (Young Serif, Quicksand, Patrick Hand) as Maleficium, Trail to the Top and Treehouse to the Moon. The giant bugs and plants grow from Trail to the Top's giant garden, only bigger.
+
+## How to play
+
+| Control | What it does |
+| --- | --- |
+| **W A S D** (or the arrow keys) | Walk |
+| **Shift** | Run |
+| **Space** | Jump |
+| **Mouse** | Look. Click the sandbox to capture the mouse; Esc lets it go. Where the mouse can't be captured, drag to look. |
+| **Left click** | Dig a shovelful where the ring is. Hold it down to keep digging. |
+| **Right click** | Tip the sand out where the ring is (or just in front, if there's no ring) |
+| **F** | Pat the sand down: flattens it a little and packs it firm, so it holds its shape |
+| **T** or **Tab** | Show or hide the things to do |
+| **M** | Sound on or off |
+
+On a touch screen there is a stick on the left (push it all the way to run), Dig, Tip, Pat and Jump buttons on the right, and dragging anywhere else looks around.
+
+## The sand
+
+The sandbox is 180 across in squares of half a unit (`CELL`), and the shovel changes their heights.
+
+- **Digging** (`dig`) takes a rounded scoop out of the sand and puts it on the shovel; **tipping** (`drop`) puts the same amount of sand back down as a heap. Nothing is lost or made.
+- **Sand slides.** Wherever the shovel touches, any slope steeper than the sand can hold runs down until it can (`relax`, `REPOSE`). Holes get sloped sides and heaps settle into cones.
+- **Patted sand is firm** (`packed`) and doesn't slide. The sandcastle someone left is firm too, so digging next to it won't melt it, but digging into it will.
+- Dug sand is darker and damper the deeper it goes; freshly piled sand is paler. The sandbox has a bottom (`FLOOR`).
+- Pebbles, fallen leaves, acorns and the lost things settle as the sand under them moves (`conform`).
+
+## What's in the sandbox
+
+- **Toys** (in `workshop/toys.js`), all half sunk where they were left with the sand banked round them: a yellow dump truck with its red bed tipped up, a craft stick leaning against the back of the bed (walk up it and up the bed for a view over the boards); an orange excavator with its bucket in a heap of sand; a little green bulldozer; a cement mixer on its side; a blue road roller; traffic cones; a blue pail lying on its side that Lennon can walk into; a green rake; a pink star mould; and a paint stirrer leaning against the boards, which is the way up onto the top of the sandbox. Two corners have a board seat across them.
+- **Giant plants:** grass blades 20 to 60 tall all round the boards, dandelions in flower and gone to seed, clover, and weeds that have come up through the sand in two corners. Far off across the lawn stands the trunk of the tree the leaves fell from.
+- **Bugs** (in `workshop/bugs.js`):
+  - **Ants** walk a trail between their hill and half a chocolate-chip cookie, carrying crumbs home, and step round Lennon.
+  - **Ladybirds** bumble about. Get close and one opens its wing cases and flies off somewhere else.
+  - **Pill bugs** roll up into a ball when Lennon comes close or digs near them. A ball can be pushed by walking into it, and it rolls downhill. After a while left alone it unrolls and walks off.
+  - A big shiny **ground beetle**, **inchworms** measuring the sand, a **grasshopper** that springs away in long hops, **bumblebees** going from flower to flower (you can hear them when they're close), and **butterflies** high overhead. Dandelion seeds drift across.
+- **Eight lost things** are buried in the sand: a blue marble, a bottle cap, a penny, a toy dinosaur, a pink button, a seashell, an orange crayon and a little brass key. A glint on the sand shows roughly where each one is. Dig until it shows and it pops up to be kept; Lennon's card keeps count.
+
+## Things to do
+
+Dig a shovelful; build a heap taller than Lennon; dig a hole deeper than he is tall; climb into the dump truck; walk along the top of the sandbox; climb up onto the digger (a heap of sand against its tracks helps); make a pill bug roll up; find all eight lost things.
+
+Nothing is saved between visits.
+
+## Scale
+
+One unit is a metre as Lennon feels it, which is a real centimetre. Lennon stands 1.2 tall (his eyes are at `EYE`); the sandbox boards are 3.8 thick and stand 9 above the sand (`WALL_T`, `WALL_TOP`); the lawn outside is 5 below the sand (`LAWN`).
+
+## Lennon's colors
+
+His sleeve, skin and shovel colors are in one place, `LENNON` at the top of `workshop/play.js`.
+
+## Working on it
+
+The page is built from the parts in `workshop/`: `head.html` (the page, its styles and the HUD), `world.js` (renderer, cel kit, sky, the sand and how it moves, what is solid, the boards, the garden), `toys.js` (the toys, the things lying on the sand, the lost things), `bugs.js` and `play.js` (Lennon's hands and shovel, moving, the shovel's moves, things to do, sound, the loop). Edit those, then run
+
+```
+python3 workshop/build.py
+```
+
+to write `index.html`. `node tools/real-test.js OUTDIR` opens it in headless Chromium (needs [Playwright](https://playwright.dev); three.js is served from `tools/vendor/`), reports any errors and takes screenshots. `window.playpen` exposes the game's state for tests.
