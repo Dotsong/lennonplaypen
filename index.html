@@ -44,14 +44,15 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 /* the title card */
 .intro{position:fixed;left:0;right:0;bottom:0;z-index:6;
   padding-left:max(24px, calc(env(safe-area-inset-left, 0px) + 16px));padding-right:max(24px, calc(env(safe-area-inset-right, 0px) + 16px));
-  padding-top:20vh;padding-bottom:calc(34px + env(safe-area-inset-bottom, 0px));
-  background:linear-gradient(to bottom, rgba(14,12,40,0), var(--scrim) 60%);transition:opacity .9s ease}
+  padding-top:calc(28px + env(safe-area-inset-top, 0px));padding-bottom:14vh;bottom:auto;top:0;
+  background:linear-gradient(to top, rgba(14,12,40,0), rgba(14,12,40,.62) 45%);transition:opacity .9s ease}
 .intro.gone{opacity:0;pointer-events:none}
 .intro-in{max-width:40rem;display:flex;flex-direction:column;gap:.9rem;align-items:flex-start}
 .kicker{font:400 1.15rem/1 var(--hand);color:var(--accent);letter-spacing:.04em}
 h1{font:400 clamp(2.3rem,7vw,4rem)/1.02 var(--display);margin:0;text-wrap:balance;text-shadow:0 2px 18px rgba(14,12,40,.5)}
 h1 em{font-style:normal;color:var(--shovel)}
 .lede{font:500 1.02rem/1.5 var(--ui);color:var(--ink-soft);margin:0;max-width:34rem}
+.listen{font:400 1rem/1.2 var(--hand);color:var(--accent)}
 .begin{background:var(--shovel);color:#2a1424;border-color:transparent;font-weight:700;padding:.95rem 1.6rem}
 .begin:hover{background:#ff8a72;border-color:transparent}
 .loading{font:400 1rem/1 var(--hand);color:var(--ink-soft)}
@@ -131,8 +132,9 @@ h1 em{font-style:normal;color:var(--shovel)}
   <div class="intro-in">
     <div class="kicker">At the bottom of the garden</div>
     <h1><em>Lennon's</em> Playpen</h1>
-    <p class="lede">Lennon is very, very small today, and the sandbox is very, very big. Grab the red shovel: dig, pile and pat the sand, climb the toy trucks, meet the bugs, and find the eight things lost in the sand.</p>
+    <p class="lede">Lennon is very, very small today, and the sandbox is very, very big. Open the red door, climb the stairs, and drop in with the red shovel: dig, pile and pat the sand, climb the toy trucks, meet the bugs, and find the eight things lost in the sand.</p>
     <button class="begin" id="beginBtn" type="button" disabled><span class="loading">Filling the sandbox…</span></button>
+    <span class="listen">Click anywhere to hear the garden. Space skips the stairs.</span>
   </div>
 </div>
 
@@ -190,7 +192,11 @@ const pick=a=>a[Math.floor(rnd()*a.length)];
    Lennon is shrunk about a hundred times. One unit is a metre as Lennon feels it (a real centimetre): he stands 1.2 tall, a real 1.8 m
    sandbox is 180 across, its boards stand 9 above the sand, a toy dump truck is 30 long, an ant is the size of a big dog, and the grass
    outside goes up like a forest. */
-const HALF=90, WALL_T=3.8, WALL_TOP=9, LAWN=-5;   /* the sand's half-width, the boards' thickness and height above the sand, and the lawn outside */
+const HALF=90, WALL_T=3.8, WALL_TOP=9, LAWN=-5;
+/* the way in: a red door on the lawn outside the north board, and behind it a stairwell going straight ahead and up, through a gap cut in
+   the top of the board, where Lennon steps out over the sand. Zw is the board's outside face, Zd the door's; top is the landing in the gap. */
+const STAIR={Zw:HALF+WALL_T, run:16.4, top:6.5, n:23, half:1.75}; STAIR.Zd=STAIR.Zw+STAIR.run+0.6;
+const inWay=(x,z,pad)=>Math.abs(x)<STAIR.half+0.6+(pad||0)&&z>STAIR.Zw-1&&z<STAIR.Zd+1+(pad||0)*0.5||Math.abs(x)<3.4+(pad||0)*0.4&&z>STAIR.Zd-1&&z<STAIR.Zd+34;   /* the stair house and the path to its door */   /* the sand's half-width, the boards' thickness and height above the sand, and the lawn outside */
 
 /* ---------- renderer & scene (as in Maleficium and Trail to the Top) ---------- */
 const canvas=$('scene');
@@ -393,7 +399,12 @@ function rayHitsSolid(o,dir,d){ for(const s of SOLIDS){ for(let t=0.2;t<d;t+=0.2
 
 /* ---------- the sandbox: four pine boards, rising out of the lawn ---------- */
 { const wood=toon({map:woodTex,color:'#d9a86c'}), endWood=toon({map:woodTex,color:'#c4925a'}), Hh=WALL_TOP-LAWN;
-  curTag='wall'; [[0,-1],[0,1],[-1,0],[1,0]].forEach(([sx,sz],i)=>{ const along=HALF*2+WALL_T*2, w=sx?WALL_T:along, d=sz?WALL_T:along, g=new THREE.BoxGeometry(w,Hh,d);
+  curTag='wall'; [[0,-1],[0,1],[-1,0],[1,0]].forEach(([sx,sz],i)=>{ const along=HALF*2+WALL_T*2, w=sx?WALL_T:along, d=sz?WALL_T:along;
+    if(sz===1){ const A=HALF+WALL_T, nh=STAIR.half;   /* the north board, with the gap cut in its top */
+      for(const [x0,x1,y1] of [[-A,-nh,WALL_TOP],[nh,A,WALL_TOP],[-nh,nh,STAIR.top]]){ const bw=x1-x0, bh=y1-LAWN, g=new THREE.BoxGeometry(bw,bh,WALL_T), uv=g.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)*(bw/40),uv.getY(k)*(bh/40));
+        part(g,[endWood,endWood,wood,wood,wood,wood],(x0+x1)/2,LAWN+bh/2,HALF+WALL_T/2,scene); solid((x0+x1)/2,HALF+WALL_T/2,0,bw/2,WALL_T/2,LAWN,y1); }
+      return; }
+    const g=new THREE.BoxGeometry(w,Hh,d);
     const uv=g.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)*(Math.max(w,d)/40),uv.getY(k)*(Hh/40));
     part(g,sx?[wood,wood,wood,wood,endWood,endWood]:[endWood,endWood,wood,wood,wood,wood],sx*(HALF+WALL_T/2),LAWN+Hh/2,sz*(HALF+WALL_T/2),scene);
     solid(sx*(HALF+WALL_T/2),sz*(HALF+WALL_T/2),0,w/2,d/2,LAWN,WALL_TOP); });
@@ -434,7 +445,7 @@ const P={ blade:pool(bladeGeo,toon({map:bladeTex,side:THREE.DoubleSide}),2600,tr
 /* the grass: a forest of blades all round the boards, thick near them and on out over the lawn, leaning every way */
 { for(let i=0;i<2600;i++){ const a=rnd()*Math.PI*2, side=Math.floor(rnd()*4), u=(rnd()*2-1)*(HALF+40), out=HALF+WALL_T+0.5+Math.pow(rnd(),1.5)*150;
     const x=side<2?u:(side===2?-out:out), z=side<2?(side===0?-out:out):u; const near=1-smooth(HALF+WALL_T,HALF+90,Math.max(Math.abs(x),Math.abs(z))), h=(18+rnd()*42)*(0.75+0.4*near), w=(1.4+rnd()*1.6)*h/40;
-    if(Math.max(Math.abs(x),Math.abs(z))<HALF+WALL_T+0.6+w*1.1) continue;   /* the blade's foot stays clear of the boards */
+    if(Math.max(Math.abs(x),Math.abs(z))<HALF+WALL_T+0.6+w*1.1||inWay(x,z,w*1.2)||x>-95&&x<36&&z>STAIR.Zw-1&&z<STAIR.Zd+95) continue;   /* (and the glade before the door is kept open to the sun) */   /* the blade's foot stays clear of the boards, the stair house and the path */
     put(P.blade,x,LAWN,z,w*2,h,w*2.2,a,GRASS[Math.floor(rnd()*6)],0,(rnd()-0.5)*0.25); } }
 
 /* clover: three heart-shaped leaves on a stalk, each as wide as a room */
@@ -473,7 +484,7 @@ function dandelion(x,y,z,h,seedy,parent){ const g=new THREE.Group(); g.position.
 /* outside the boards: dandelions and clover standing up out of the grass, close enough to tower over Lennon */
 { const ring=(n,r0,r1,f)=>{ for(let i=0;i<n;i++){ const side=i%4, u=(rnd()*2-1)*(HALF+20), out=r0+rnd()*(r1-r0); f(side<2?u:(side===2?-out:out),side<2?(side===0?-out:out):u); } };
   /* each plant keeps its own patch of lawn (taken), so no two grow through each other */
-  const taken=[], room=(x,z,r)=>taken.every(t=>Math.hypot(t[0]-x,t[1]-z)>t[2]+r);
+  const taken=[[0,STAIR.Zd+8,26]], room=(x,z,r)=>taken.every(t=>Math.hypot(t[0]-x,t[1]-z)>t[2]+r);   /* (the first patch is the way in, kept clear) */
   const spot=(r0,r1,r)=>{ for(let k=0;k<60;k++){ const side=Math.floor(rnd()*4), u=(rnd()*2-1)*(HALF+20), out=r0+rnd()*(r1-r0), x=side<2?u:(side===2?-out:out), z=side<2?(side===0?-out:out):u; if(room(x,z,r)){ taken.push([x,z,r]); return [x,z]; } } return null; };
   for(let i=0;i<14;i++){ const h=55+rnd()*35, r=h*0.36, p=spot(HALF+WALL_T+2+r,HALF+WALL_T+32+r,r); if(p) dandelion(p[0],LAWN,p[1],h,rnd()<0.35); }
   for(let i=0;i<16;i++){ const s=9+rnd()*6, p=spot(HALF+WALL_T+s*0.7,HALF+40,s*0.75); if(p) clover(p[0],LAWN,p[1],s); } }
@@ -679,7 +690,7 @@ const COOKIE={x:38,z:58};
   const cg=new THREE.CylinderGeometry(3.6,3.7,1.3,28,1,false,0,Math.PI); celDeform(cg,v=>{ const r=Math.hypot(v.x,v.z); if(r>0.5) v.y+=0.12*Math.sin(Math.atan2(v.z,v.x)*9); });
   part(cg,toon({map:ck}),0,0.65,0,g); const cut=new THREE.PlaneGeometry(7.3,1.3); cut.rotateY(Math.PI/2); part(cut,toon({color:'#c98f48',side:THREE.DoubleSide}),0,0.65,0,g,false);
   solidIn(g,1.8,0,0,1.75,3.4,0,1.35);
-  for(let i=0;i<12;i++){ const a=rnd()*6.283, r=4+rnd()*4, x=COOKIE.x+Math.cos(a)*r, z=COOKIE.z+Math.sin(a)*r, s=0.25+rnd()*0.4; put(P.rock,x,heightAt(x,z)+s*0.4,z,s,s*0.8,s,rnd()*6,C('#d9a35a')); } }
+  for(let i=0;i<12;i++){ const a=rnd()*6.283, r=4+rnd()*4, x=COOKIE.x+Math.cos(a)*r, z=COOKIE.z+Math.sin(a)*r; if(underSolid(x,z,0.6)) continue; const s=0.25+rnd()*0.4; put(P.rock,x,heightAt(x,z)+s*0.4,z,s,s*0.8,s,rnd()*6,C('#d9a35a')); } }
 
 curTag='acorn';
 /* acorns, and acorn cups, dropped from the big tree */
@@ -744,6 +755,92 @@ function underSolid(x,z,pad){ for(const s of SOLIDS){ if(s.tag==='wall'||s.tag==
 
 for(const t of TREASURE){ for(let j=0;j<W1;j++) for(let i=0;i<W1;i++){ const d=Math.hypot(cx(i)-t.x,cx(j)-t.z); if(d<3){ const k=j*W1+i; packed[k]=0; } } t.y=heightAt(t.x,t.z)-t.depth; t.g.position.y=t.y; }
 shadeRows(0,N); sPos.needsUpdate=sNor.needsUpdate=sCol.needsUpdate=true; conformAll();
+/* ---------- the way in ----------
+   On the lawn outside the north board: a dirt path between clover and ferns, to a little wooden house that leans against the board like a
+   buttress. Its door is red. Behind the door a stairwell goes straight ahead and up, lit by lanterns and by stripes of sun through the gaps
+   in its roof, to a gap cut in the top of the board, where Lennon steps out over the sand. */
+const DOOR={pivot:null};
+{ const S=STAIR, Zw=S.Zw, Zd=S.Zd, H0d=3.5, Htop=3.2, x0=S.half;   /* the house: as tall as H0d at the door, Htop over the landing */
+  const wood=toon({map:woodTex,color:'#c69460'}), woodD=toon({map:woodTex,color:'#a87a4a'}), stepM=toon({map:woodTex,color:'#d6a870'});
+  /* side walls: a slab of board, its top running up the slope */
+  for(const sx of [-1,1]){ const sh=new THREE.Shape(); sh.moveTo(Zw,LAWN-0.5); sh.lineTo(Zd,LAWN-0.5); sh.lineTo(Zd,LAWN+H0d); sh.lineTo(Zw,S.top+Htop); sh.closePath();
+    const g=new THREE.ExtrudeGeometry(sh,{depth:0.5,bevelEnabled:false}); g.rotateY(-Math.PI/2); const uv=g.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)/40,uv.getY(k)/40);
+    part(g,wood,sx>0?x0+0.5:-x0,0,0,scene); }
+  /* the roof: planks across, with gaps between them that let the sun in */
+  const r0=new THREE.Vector3(0,LAWN+H0d,Zd), r1=new THREE.Vector3(0,S.top+Htop,Zw+0.45), rl=r0.distanceTo(r1), ang=Math.atan2(r1.y-r0.y,r0.z-r1.z), NP=Math.floor(rl/1.15);
+  for(let k=0;k<NP;k++){ const t=(k+0.5)/NP, p=r0.clone().lerp(r1,t), m=part(rbox(x0*2+1.6,0.32,0.9,0.12),k%3?wood:woodD,p.x,p.y+0.16,p.z,scene); m.rotation.x=ang; }
+  /* the front, with an arched doorway; the door itself, red, on a hinge at its left */
+  const DW=1.5, DH=2.5, front=new THREE.Shape(); front.moveTo(-x0-0.6,LAWN-0.5); front.lineTo(x0+0.6,LAWN-0.5); front.lineTo(x0+0.6,LAWN+H0d+0.4); front.lineTo(-x0-0.6,LAWN+H0d+0.4); front.closePath();
+  const arch=(sh,w,h,y0)=>{ sh.moveTo(-w/2,y0); sh.lineTo(w/2,y0); sh.lineTo(w/2,y0+h-w/2); sh.absarc(0,y0+h-w/2,w/2,0,Math.PI,false); sh.lineTo(-w/2,y0); };
+  const hole=new THREE.Path(); arch(hole,DW,DH,LAWN); front.holes.push(hole);
+  const fg=new THREE.ExtrudeGeometry(front,{depth:0.55,bevelEnabled:false}); { const uv=fg.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)/30,uv.getY(k)/30); }
+  part(fg,wood,0,0,Zd-0.3,scene);
+  const frame=new THREE.Shape(); arch(frame,DW+0.5,DH+0.25,LAWN); const fh=new THREE.Path(); arch(fh,DW,DH,LAWN); frame.holes.push(fh);
+  part(new THREE.ExtrudeGeometry(frame,{depth:0.2,bevelEnabled:true,bevelSize:0.05,bevelThickness:0.05,bevelSegments:1}),woodD,0,0,Zd+0.25,scene);
+  const doorTex=celTex(128,256,(x,W,H)=>{ x.fillStyle='#ff6a4d'; x.fillRect(0,0,W,H); x.strokeStyle='#c8442e'; x.lineWidth=5; for(let k=1;k<4;k++){ x.beginPath(); x.moveTo(k*W/4,0); x.lineTo(k*W/4,H); x.stroke(); }
+    x.fillStyle='#e0553a'; x.fillRect(0,H*0.3,W,10); x.fillRect(0,H*0.72,W,10); x.fillStyle='#3a3640'; [[18,H*0.3+5],[18,H*0.72+5]].forEach(([a,b])=>{ x.beginPath(); x.arc(a,b,5,0,7); x.fill(); }); });   /* planks, and two black hinge straps */
+  const ds=new THREE.Shape(); arch(ds,DW-0.06,DH-0.04,0); const dg=new THREE.ExtrudeGeometry(ds,{depth:0.14,bevelEnabled:false}); { const uv=dg.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,(uv.getX(k)+DW/2)/DW,uv.getY(k)/DH); }
+  dg.translate(DW/2-0.03,0,0); const pivot=new THREE.Group(); pivot.position.set(-DW/2+0.03,LAWN+0.02,Zd+0.05); scene.add(pivot);
+  part(dg,toon({map:doorTex}),0,0,0,pivot);
+  const knob=part(new THREE.SphereGeometry(0.09,12,10),plastic('#d6b04a'),DW-0.28,DH*0.45,0.2,pivot); part(new THREE.CylinderGeometry(0.1,0.1,0.06,12).rotateX(Math.PI/2),toon({color:'#b8923a'}),DW-0.28,DH*0.45,0.15,pivot,false);
+  DOOR.pivot=pivot;
+  /* the sign over the door, painted on a plank */
+  const signTex=celTex(512,128,(x,W,H)=>{ x.fillStyle='#f2dfbc'; x.fillRect(0,0,W,H); x.strokeStyle='#b58a5a'; x.lineWidth=6; x.strokeRect(5,5,W-10,H-10);
+    x.strokeStyle='#5f9a4a'; x.lineWidth=4; for(const s of [-1,1]){ x.beginPath(); x.moveTo(W/2+s*70,H-22); x.quadraticCurveTo(W/2+s*150,H-6,W/2+s*230,H-24); x.stroke(); for(let k=0;k<4;k++){ x.fillStyle='#5f9a4a'; x.beginPath(); x.ellipse(W/2+s*(95+k*38),H-14-(k%2)*8,8,4,s*0.5,0,7); x.fill(); } }
+    x.fillStyle='#2f6a45'; x.font='400 64px "Patrick Hand", "Comic Sans MS", cursive'; x.textAlign='center'; x.textBaseline='middle'; x.fillText("Lennon's Playpen",W/2,H*0.42); });
+  const sign=part(rbox(3.4,0.86,0.16,0.08),toon({color:'#e8d2ab'}),0,LAWN+DH+0.78,Zd+0.42,scene); decal(sign,signTex,3.3,0.8,0,0,0.09,0);
+  for(const sx of [-1,1]) part(new THREE.CylinderGeometry(0.05,0.05,0.2,6).rotateX(Math.PI/2),toon({color:'#6b6b72'}),sx*1.4,LAWN+DH+0.78,Zd+0.52,scene,false);
+  /* inside: the steps, straight up to the landing in the gap */
+  const run=S.run/S.n; for(let k=0;k<S.n;k++){ const top=LAWN+(k+1)*(S.top-LAWN)/S.n, z=Zd-0.6-(k+0.5)*run; part(new THREE.BoxGeometry(x0*2,top-LAWN+0.3,run+0.04),k%2?stepM:wood,0,(top+LAWN-0.3)/2,z,scene,false); }
+  /* two lanterns on the walls, glowing warm */
+  STAIR.lamps=[]; for(const [sx,f] of [[-1,0.22],[1,0.62]]){ const z=Zd-0.6-f*S.run, y=LAWN+f*(S.top-LAWN)+2.1, L=new THREE.Group(); L.position.set(sx*(x0-0.2),y,z); scene.add(L);
+    part(new THREE.BoxGeometry(0.34,0.46,0.34),toon({color:'#3a3640'}),0,0,0,L); part(new THREE.BoxGeometry(0.26,0.36,0.26),new THREE.MeshBasicMaterial({color:0xffd48a}),0,0,0,L,false);
+    const pl=new THREE.PointLight(0xffc887,1.1,9,2); pl.position.set(-sx*0.4,0,0); L.add(pl); STAIR.lamps.push(pl); } }
+
+/* ---------- the garden round the door: dense, low and green, as a beetle would see it ---------- */
+/* a fern frond: a stalk arching up and out, with leaflets either side getting shorter toward the tip */
+const frondGeo=(()=>{ const parts=[], leaf=new THREE.CircleGeometry(1,7), sp=t=>new THREE.Vector3(0,Math.sin(t*1.25)*0.8,(1-Math.cos(t*1.25))*0.95);
+  for(let k=0;k<22;k++){ const t=k/22, p=sp(t), q=sp(t+0.02), d=q.clone().sub(p).normalize(), L=0.2*(1-t*0.85)+0.02;
+    for(const s of [-1,1]) parts.push([leaf,at(o=>{ o.position.copy(p).add(new THREE.Vector3(s*L*0.9,-0.02,0)); o.lookAt(o.position.clone().add(new THREE.Vector3(0,d.z,-d.y))); o.rotateZ(s*0.25); o.scale.set(L,0.045,1); })]); }
+  const cv=new THREE.CatmullRomCurve3([0,0.25,0.5,0.75,1].map(sp)); parts.push([new THREE.TubeGeometry(cv,12,0.012,5),new THREE.Matrix4()]);
+  return mergeGeos(parts); })();
+const FERN=['#4f9a48','#5aa652','#3f8a43','#6ab25a'].map(C);
+const PG={ fern:pool(frondGeo,toon({color:0xffffff,side:THREE.DoubleSide}),900,false), cap:pool(new THREE.SphereGeometry(1,16,10,0,Math.PI*2,0,Math.PI/2),toon({color:0xffffff,emissive:0xffffff,emissiveMap:celTex(64,32,(x,W,H)=>{ x.fillStyle='#000'; x.fillRect(0,0,W,H); x.fillStyle='#e6dfd2'; [[6,8,3],[20,14,4],[34,7,3],[47,15,4],[58,9,3],[13,22,2.5],[41,24,2.5]].forEach(([a,b,r])=>{ x.beginPath(); x.arc(a,b,r,0,7); x.fill(); }); })}),40,true,true),
+  stem:pool((()=>{ const g=new THREE.CylinderGeometry(0.16,0.22,1,10); g.translate(0,0.5,0); return g; })(),toon({color:'#f6ead8'}),40,true,true) };
+function fern(x,z,s){ const n=7+Math.floor(rnd()*4), col=FERN[Math.floor(rnd()*4)], y0=rnd()*6;
+  for(let k=0;k<n;k++){ const a=y0+k/n*6.283+(rnd()-0.5)*0.3; put(PG.fern,x,LAWN,z,s*(0.9+rnd()*0.3),s*(0.85+rnd()*0.35),s*(0.9+rnd()*0.3),a,col,0.15+rnd()*0.35,(rnd()-0.5)*0.2); } }
+function toadstool(x,z,s){ put(PG.stem,x,LAWN,z,s,s*1.6,s,0,C('#f6ead8')); put(PG.cap,x,LAWN+s*1.55,z,s*0.95,s*0.62,s*0.95,rnd()*6,C(pick(['#d9534a','#d9534a','#e8a060']))); }
+{ const S=STAIR, near=(x,z,r)=>!inWay(x,z,r), Zc=S.Zd+13;
+  /* framing the view from the lawn: big ferns to the right, clover to the left, as in a picture */
+  fern(7,Zc+2,6.5); fern(11,Zc-6,7.5); fern(15,Zc+3,9); fern(-15,Zc-10,7); fern(-11,Zc+4,6); fern(5,S.Zd+1,3.6); fern(-5.2,S.Zd-3,3.4); fern(8,S.Zd+7,4.5);
+  clover(-6.5,LAWN,Zc+1.5,6.4); clover(-9,LAWN,Zc-6,5.6); clover(-5,LAWN,Zc-11,3.6); clover(-4.6,LAWN,S.Zd+2.5,2.4); clover(4.8,LAWN,S.Zd+5,2.8); clover(5.2,LAWN,Zc-1,3.2);
+  for(let i=0;i<70;i++){ const x=-90+rnd()*120, z=S.Zw+4+rnd()*85; if(!near(x,z,3)||Math.hypot(x+3,z-Zc)<9) continue; rnd()<0.55?fern(x,z,3+rnd()*5):clover(x,LAWN,z,2.5+rnd()*4); }
+  for(let i=0;i<140;i++){ const a=rnd()*6.283, r=6+Math.pow(rnd(),0.8)*60, x=Math.cos(a)*r*1.4, z=Zc-10+Math.sin(a)*r; if(Math.abs(x)<HALF+WALL_T+6&&z<S.Zw+3||!near(x,z,2)) continue; rnd()<0.6?fern(x,z,3.5+rnd()*6):clover(x,LAWN,z,2+rnd()*4); }
+  for(const [x,z,s] of [[-3.4,S.Zd+4,0.45],[-4.0,S.Zd+5.2,0.32],[3.7,S.Zd+7,0.5],[4.4,S.Zd+7.8,0.34],[-7.5,Zc-2,0.4],[9,S.Zd+2,0.6]]) toadstool(x,z,s);
+  for(let i=0;i<46;i++){ const z=S.Zd+1+rnd()*34, x=(rnd()<0.5?-1:1)*(2.4+rnd()*3), s=0.12+Math.pow(rnd(),2)*0.38; put(P.rock,x,LAWN+s*0.25,z,s*1.2,s*0.7,s,rnd()*6,C(pick(['#a49c90','#8d8a86','#b9b2a6'])),rnd()*0.5,rnd()*0.5); }
+  /* the path: trodden earth, with grit */
+  const pathTex=celTex(256,1024,(x,W,H)=>{ let sd=17; const R=()=>(sd=(sd*16807)%2147483647)/2147483647; x.fillStyle='#8a6a48'; x.fillRect(0,0,W,H); for(let i=0;i<900;i++){ x.fillStyle=['#76583a','#9a7a56','#a88a62','#6a4e34'][i%4]; x.beginPath(); x.ellipse(R()*W,R()*H,1.5+R()*4,1.5+R()*3,R()*3,0,7); x.fill(); } });
+  const sh=new THREE.Shape(); sh.moveTo(-1.5,0); for(let k=0;k<=12;k++){ const t=k/12; sh.lineTo(-1.5-t*1.6+Math.sin(t*9)*0.35,t*36); } for(let k=12;k>=0;k--){ const t=k/12; sh.lineTo(1.5+t*1.6+Math.sin(t*7+1)*0.35,t*36); }
+  const pg=new THREE.ShapeGeometry(sh,4); pg.rotateX(Math.PI/2); { const uv=pg.attributes.uv, p=pg.attributes.position; for(let k=0;k<uv.count;k++) uv.setXY(k,p.getX(k)/8+0.5,p.getZ(k)/36); }
+  const path=new THREE.Mesh(pg,toon({map:pathTex,polygonOffset:true,polygonOffsetFactor:-2})); path.position.set(0,LAWN+0.04,S.Zd-0.3); path.receiveShadow=true; scene.add(path); }
+
+/* ---------- light through the leaves ----------
+   A canopy of leaves far overhead that is never drawn, only casts shadow: the sun comes down through its gaps in patches that drift a little
+   as the leaves move. And where the light comes through, slanting shafts of it, with motes of dust turning in them. */
+const dappleTex=alphaTex(512,(u,v)=>{ let a=0; for(let k=0;k<3;k++){ const f=[7,13,23][k]; a+=Math.sin(u*f*6.283+k*1.7+Math.sin(v*f*3.1+k)*1.3)*Math.sin(v*f*6.283+k*2.3+Math.sin(u*f*2.7)*1.1)*[1,0.6,0.35][k]; } return a>0.32?1:0; });
+dappleTex.wrapS=dappleTex.wrapT=THREE.RepeatWrapping; dappleTex.repeat.set(5,5); dappleTex.magFilter=THREE.NearestFilter;
+const canopyShade=new THREE.Mesh(new THREE.PlaneGeometry(320,320).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));
+canopyShade.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:dappleTex,alphaTest:0.5});
+canopyShade.position.set(-58,62,188); canopyShade.castShadow=true; canopyShade.frustumCulled=false; scene.add(canopyShade);
+const beamMat=new THREE.MeshBasicMaterial({color:0xfff0b8,vertexColors:true,transparent:true,opacity:0.1,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false});
+const BEAM_H=46, beamGeo=new THREE.CylinderGeometry(0.9,2.2,BEAM_H,14,1,true);
+{ const p=beamGeo.attributes.position, col=new Float32Array(p.count*3); for(let i=0;i<p.count;i++){ const v=p.getY(i)>0?1:0.25; col[i*3]=col[i*3+1]=col[i*3+2]=v; } beamGeo.setAttribute('color',new THREE.BufferAttribute(col,3)); }
+const BEAMS=[]; for(const [x,z,w] of [[-7,STAIR.Zd+6,1],[5,STAIR.Zd+16,1.4],[-12,STAIR.Zd+22,1.2],[2,STAIR.Zd+30,1.6],[11,STAIR.Zd+9,0.9],[-3,STAIR.Zw+2,1.1],[-20,STAIR.Zd+12,1.5],[16,STAIR.Zd+24,1.2]]){
+  const m=new THREE.Mesh(beamGeo,beamMat); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),SUN_DIR); m.scale.set(w,1,w); m.position.set(x,LAWN,z).addScaledVector(SUN_DIR,BEAM_H/2-0.5); m.renderOrder=3; scene.add(m); BEAMS.push({m,w,ph:rnd()*6}); }
+function stepLight(time,cam){ dappleTex.offset.set(Math.sin(time*0.13)*0.006+Math.sin(time*0.71)*0.0015,Math.cos(time*0.11)*0.006);
+  for(const b of BEAMS){ const k=0.85+0.15*Math.sin(time*0.5+b.ph)+0.08*Math.sin(time*1.7+b.ph*2); b.m.scale.set(b.w*k,1,b.w*k); }
+  const outside=cam.z>HALF+WALL_T; for(const b of BEAMS) b.m.visible=outside||cam.y>WALL_TOP-1;
+  if(outside&&rnd()<0.5){ const a=rnd()*6.283, r=2+rnd()*12; emit(cam.x+Math.cos(a)*r,LAWN+0.5+rnd()*5,cam.z-3+Math.sin(a)*r,(rnd()-0.5)*0.15,(rnd()-0.5)*0.08,(rnd()-0.5)*0.15,4+rnd()*3,0.05+rnd()*0.04,1,0.95,0.78,-0.01,1); } }
 /* ---------- the bugs ----------
    As big to Lennon as a dog, a pony, a kite. Every one of them keeps out of the toys and away from the boards, and most of them keep out of
    Lennon's way too. BODIES are the round shapes Lennon bumps into. */
@@ -1151,7 +1248,7 @@ function ensureAudio(){ if(AC){ if(AC.state==='suspended') AC.resume(); return; 
   { const src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380; const g=AC.createGain(); g.gain.value=0.035; src.connect(f); f.connect(g); g.connect(master); src.start(); wind=g; }   /* the breeze */
   { const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=148; const lfo=AC.createOscillator(); lfo.frequency.value=23; const lg=AC.createGain(); lg.gain.value=9; lfo.connect(lg); lg.connect(o.frequency);
     const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700; const g=AC.createGain(); g.gain.value=0; o.connect(f); f.connect(g); g.connect(master); o.start(); lfo.start(); buzz=g; }
-  startMusic(); }
+  startMusic(); startForest(); }
 function setMute(m){ muted=m; if(master) master.gain.value=m?0:0.8; toast(m?'Sound off':'Sound on'); }
 
 /* ---------- music: slow and gentle, made as it plays, never quite the same twice ----------
@@ -1193,18 +1290,84 @@ function sfx(k,v){ if(!AC||muted) return; v=v||1;
   else if(k==='flutter'){ for(let i=0;i<6;i++) noise(0.04,'bandpass',2600,2,0.08,0.005); }
   else if(k==='curl'){ tone(420,0.18,'triangle',0.18,0,180); tone(260,0.12,'sine',0.15,0.12); }
   else if(k==='spring'){ tone(160,0.35,'triangle',0.2,0,640); }
+  else if(k==='wood'){ noise(0.09,'lowpass',700,1,0.3*v); tone(160+Math.random()*30,0.08,'triangle',0.12*v); }
+  else if(k==='creak'){ const o=tone(170,1.1,'sawtooth',0.035,0.05,120); noise(1.0,'bandpass',900,6,0.05,0.2,600); tone(240,0.5,'sawtooth',0.02,0.45,300); }
+  else if(k==='whoosh'){ noise(0.9,'bandpass',600,0.7,0.18,0.3,2400); }
   else if(k==='thump'){ tone(70,0.2,'sine',0.3*v); noise(0.12,'lowpass',400,1,0.2*v); } }
 let birdT=6; function stepAudio(dt){ if(!AC||muted) return;
   let near=1e9; for(const f of FLIERS) if(f.kind==='bee') near=Math.min(near,Math.hypot(f.x-camera.position.x,f.y-camera.position.y,f.z-camera.position.z));
   buzz.gain.value=damp(buzz.gain.value,0.09*(1-smooth(2,20,near)),6,dt);
-  birdT-=dt; if(birdT<=0){ birdT=5+Math.random()*9; const b=1800+Math.random()*1200; for(let i=0;i<3;i++) tone(b*(1+i*0.08),0.09,'sine',0.05,i*0.13,b*1.4); } }
+  if(forest){ const outside=camera.position.z>HALF+WALL_T-0.5; forest.out.gain.value=damp(forest.out.gain.value,outside?1:0.6,1.5,dt); } }
 
-/* ---------- before play: the camera drifts slowly round the dump truck, low over the sand ---------- */
-function attract(time){ const a=time*0.06+0.6, r=26, x=TRUCK.position.x+Math.sin(a)*r, z=TRUCK.position.z+Math.cos(a)*r, y=Math.max(heightAt(x,z),0)+3.2;
-  camera.position.set(x,y,z); camera.lookAt(TRUCK.position.x,TRUCK.position.y+7,TRUCK.position.z); }
+/* ---------- the forest: dense, all round, all the time ----------
+   Out on the lawn it is a deep wood to someone Lennon's size. Birds of half a dozen kinds call from every side, near and far (each call is
+   placed left or right and dulled with distance), crickets chirp in the grass, cicadas swell and fade, the leaves overhead rustle in gusts,
+   and now and then a woodpecker drums somewhere off in the big tree. It is quieter, but still there, down in the sandbox. */
+let forest=null;
+function startForest(){ if(!AC||forest) return; const out=AC.createGain(); out.gain.setValueAtTime(0.0001,AC.currentTime); out.gain.exponentialRampToValueAtTime(1,AC.currentTime+3); out.connect(master);
+  const bed=(freq,q,vol)=>{ const s=AC.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq; f.Q.value=q; const g=AC.createGain(); g.gain.value=vol; s.connect(f); f.connect(g); g.connect(out); s.start(0,Math.random()*1.5); return g; };
+  const leaves=bed(2200,0.6,0.012), canopy=bed(900,0.5,0.01);   /* the leaves, high and low; their gusts are scheduled below */
+  const crickets=[0,1,2,3,4,5].map(i=>({f:4300+Math.random()*900,per:0.42+Math.random()*0.4,next:AC.currentTime+Math.random(),pan:Math.random()*1.6-0.8,vol:0.012+Math.random()*0.014}));
+  forest={out,leaves,canopy,crickets,next:AC.currentTime+0.4,gust:AC.currentTime+2,cicada:AC.currentTime+6,peck:AC.currentTime+12};
+  setInterval(scheduleForest,200); }
+function spot(pan,vol,far){ const p=AC.createStereoPanner(); p.pan.value=pan; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=far?2600:14000; const g=AC.createGain(); g.gain.value=vol; p.connect(f); f.connect(g); g.connect(forest.out); return p; }
+function fnote(d,type,freq,t,dur,vol,f2,att){ const o=AC.createOscillator(); o.type=type; o.frequency.setValueAtTime(freq,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+(att||0.008)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(d); o.start(t); o.stop(t+dur+0.05); return o; }
+function fnoise(d,t,dur,freq,q,vol){ const s=AC.createBufferSource(); s.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq; f.Q.value=q; const g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(f); f.connect(g); g.connect(d); s.start(t,Math.random()); s.stop(t+dur+0.02); }
+const R_=(a,b)=>a+Math.random()*(b-a);
+const BIRDS={
+  chirp:(d,t)=>{ const f=R_(3200,4600), n=3+Math.floor(R_(0,4)); for(let i=0;i<n;i++) fnote(d,'sine',f,t+i*0.09,0.06,1,f*1.3); return n*0.09; },
+  warble:(d,t)=>{ const n=8+Math.floor(R_(0,7)); let f=R_(3000,4200); for(let i=0;i<n;i++){ f=clamp(f*R_(0.85,1.18),2600,5600); fnote(d,'triangle',f,t+i*0.065,0.06,0.8,f*R_(0.9,1.15)); } return n*0.065; },
+  trill:(d,t)=>{ const f=R_(3800,5200), n=10+Math.floor(R_(0,10)); for(let i=0;i<n;i++) fnote(d,'sine',f*(1-i*0.004),t+i*0.034,0.022,0.8); return n*0.034; },
+  thrush:(d,t)=>{ const b=R_(1500,2300), ks=[1,1.25,1.5,2,1.68]; let tt=t; for(let i=0;i<3+Math.floor(R_(0,3));i++){ const f=b*ks[Math.floor(R_(0,5))], o=fnote(d,'sine',f,tt,0.22,0.9,f*R_(0.96,1.04),0.02); o.detune.setValueAtTime(0,tt); o.detune.linearRampToValueAtTime(R_(-30,30),tt+0.2); tt+=0.24; }
+    for(let i=0;i<8;i++) fnote(d,'sine',b*2.4,tt+i*0.025,0.02,0.4); return tt-t+0.2; },
+  dove:(d,t)=>{ const b=R_(420,500); [[0,0.36,1],[0.42,0.55,1.12],[1.05,0.32,1],[1.45,0.32,0.98]].forEach(([o,du,k])=>fnote(d,'sine',b*k,t+o,du,0.9,b*k*0.96,0.08)); return 1.8; },
+  whistle:(d,t)=>{ const n=2+Math.floor(R_(0,3)); for(let i=0;i<n;i++) fnote(d,'sine',R_(4000,4500),t+i*0.3,0.24,0.9,R_(2100,2500),0.02); return n*0.3; } };
+const KINDS=Object.keys(BIRDS);
+function scheduleForest(){ if(!forest||!AC) return; const now=AC.currentTime, until=now+0.6, F=forest, dense=camera.position.z>HALF+WALL_T-0.5?1:0.5;
+  while(F.next<until){ const k=KINDS[Math.floor(Math.random()*KINDS.length)], far=Math.random()<0.5, d=spot(R_(-0.95,0.95),(far?0.02:0.045)*R_(0.6,1.2),far);
+    const len=BIRDS[k](d,F.next); if(Math.random()<0.35) BIRDS[k](d,F.next+len+R_(0.2,0.6));   /* some answer themselves */
+    F.next+=R_(0.15,0.9)/dense; }
+  for(const c of F.crickets){ while(c.next<until){ const d=spot(c.pan,c.vol,false); for(let i=0;i<3;i++) fnote(d,'sine',c.f,c.next+i*0.045,0.018,1,0,0.003); c.next+=c.per*R_(0.92,1.08); } }
+  if(F.gust<until){ const t=F.gust, g=R_(0.03,0.07); for(const [n,base] of [[F.leaves,0.012],[F.canopy,0.01]]){ n.gain.setValueAtTime(base,t); n.gain.linearRampToValueAtTime(g*(base/0.012),t+R_(0.8,1.6)); n.gain.linearRampToValueAtTime(base,t+R_(2.6,4.2)); } F.gust=t+R_(3,8); }
+  if(F.cicada<until){ const t=F.cicada, d=spot(R_(-0.7,0.7),0.03,false), s=AC.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=R_(4800,6200); f.Q.value=7;
+    const g=AC.createGain(), am=AC.createOscillator(), ag=AC.createGain(); am.frequency.value=R_(80,130); ag.gain.value=0.5; am.connect(ag); ag.connect(g.gain); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.6,t+2); g.gain.linearRampToValueAtTime(0.5,t+4); g.gain.linearRampToValueAtTime(0.0001,t+6.5);
+    s.connect(f); f.connect(g); g.connect(d); s.start(t); s.stop(t+6.6); am.start(t); am.stop(t+6.6); F.cicada=t+R_(12,26); }
+  if(F.peck<until){ const t=F.peck, d=spot(R_(-0.9,0.9),0.05,true); let tt=t; for(let i=0;i<16;i++){ fnoise(d,tt,0.012,1500,3,1); tt+=0.06-i*0.0018; } F.peck=t+R_(14,30); } }
 
-$('beginBtn').addEventListener('click',()=>{ started=true; ensureAudio(); $('intro').classList.add('gone'); ['keys','hud','todo','aim'].forEach(id=>$(id).classList.remove('gone')); $('note').classList.toggle('gone',isTouch);
-  if(isTouch||innerWidth<560) toggleTodo(true); grab(); toast('Lennon\'s Playpen','Something glints in the sand…'); });
+/* ---------- before play: Lennon on the lawn, looking up at the sandbox and its red door ---------- */
+const ZC=STAIR.Zd+13, _look=new THREE.Vector3(), _pos=new THREE.Vector3();
+function titleCam(time){ _pos.set(-3+Math.sin(time*0.23)*0.25,LAWN+EYE+0.04*Math.sin(time*0.6),ZC+Math.sin(time*0.17)*0.3); _look.set(-6.5+Math.sin(time*0.19)*0.4,LAWN+5.4+Math.sin(time*0.13)*0.3,STAIR.Zw-4);   /* the door a little right of the middle, clear of the title */
+  camera.position.copy(_pos); camera.lookAt(_look); }
+/* ---------- the way in: walk to the door, open it, climb the stairs straight ahead, step out of the gap in the board, and drop ----------
+   Each part is a stretch of time with where Lennon's eyes go from and to, and what they look at. Space skips to the drop. */
+const S_=STAIR, CLIMB=S_.n*0.36, WAY=[];
+{ const E=EYE, at=(x,y,z)=>new THREE.Vector3(x,y,z); let t=0; const seg=(dur,p1,l1,f)=>{ WAY.push({t0:t,t1:t+dur,p1,l1,f}); t+=dur; };
+  seg(2.0,at(0,LAWN+E,S_.Zd+1.9),at(0,LAWN+1.5,S_.Zd),'walk');
+  seg(1.3,at(0,LAWN+E,S_.Zd+1.8),at(0,LAWN+2.4,S_.Zd-6),'door');
+  seg(1.0,at(0,LAWN+0.5+E,S_.Zd-0.9),at(0,LAWN+4.5,S_.Zd-8),'walk');
+  seg(CLIMB,at(0,S_.top+E,S_.Zw+0.4),at(0,S_.top+3,S_.Zw-6),'climb');
+  seg(1.3,at(0,S_.top+E,HALF+0.3),at(0,0,HALF-30),'walk');
+  seg(0.7,at(0,S_.top+E,HALF+0.2),at(0,-1,HALF-28),'hold');
+  WAY.end=t; }
+const INTRO={on:false,t:0,p0:new THREE.Vector3(),l0:new THREE.Vector3(),step:-1,falling:false,creaked:false};
+function beginWay(){ if(INTRO.on||started) return; ensureAudio(); INTRO.on=true; INTRO.t=0; INTRO.p0.copy(camera.position); INTRO.l0.copy(_look); $('intro').classList.add('gone'); grab(); }
+function stepWay(dt){ const I=INTRO; I.t+=dt; let i=WAY.findIndex(s=>I.t<s.t1); if(i<0){ dropIn(); return; }
+  const s=WAY[i], u=smooth(0,1,(I.t-s.t0)/(s.t1-s.t0)), p0=i?WAY[i-1].p1:I.p0, l0=i?WAY[i-1].l1:I.l0;
+  _pos.lerpVectors(p0,s.p1,s.f==='climb'?(I.t-s.t0)/(s.t1-s.t0):u); _look.lerpVectors(l0,s.l1,u);
+  if(s.f==='climb'){ const k=(I.t-s.t0)/(s.t1-s.t0), st=Math.floor(k*S_.n); _pos.y+=Math.abs(Math.sin(k*S_.n*Math.PI))*0.12; _look.copy(_pos).add(_v1.set(0,lerp(3.6,1.2,smooth(0.7,1,k)),-6)); if(st!==I.step){ I.step=st; sfx('wood',0.7); } }
+  else if(s.f==='walk'){ const k=(I.t-s.t0)*4.2; _pos.y+=Math.abs(Math.sin(k))*0.05; const st=Math.floor(k/Math.PI); if(st!==I.step){ I.step=st; sfx(s.p1.y>S_.top?'wood':'step',0.4); } }
+  if(s.f==='door'){ if(!I.creaked){ I.creaked=true; sfx('creak'); } DOOR.pivot.rotation.y=-1.95*smooth(0,0.85,(I.t-s.t0)/(s.t1-s.t0)); }
+  camera.position.copy(_pos); camera.lookAt(_look); }
+function dropIn(){ INTRO.on=false; INTRO.falling=true; started=true; DOOR.pivot.rotation.y=-1.95;
+  PL.x=0; PL.z=HALF-0.45; PL.y=S_.top; PL.vx=0; PL.vz=-2.6; PL.vy=2.2; PL.ground=false; PL.fallFrom=S_.top; PL.yaw=0; PL.pitch=-0.25; sfx('whoosh'); }
+function landed(){ INTRO.falling=false; spray(PL.x,PL.y,PL.z,60,4,2.6); sfx('land',1); ['keys','hud','todo','aim'].forEach(id=>$(id).classList.remove('gone')); $('note').classList.toggle('gone',isTouch||locked);
+  if(isTouch||innerWidth<560) toggleTodo(true); toast('Lennon\'s Playpen','Something glints in the sand…'); }
+$('beginBtn').addEventListener('click',beginWay);
+addEventListener('keydown',e=>{ if(INTRO.on&&(e.code==='Space'||e.code==='Enter')){ INTRO.t=WAY.end; e.preventDefault(); } });
+/* the forest can only be heard once the page has been touched: the first click or key anywhere starts the sound */
+addEventListener('pointerdown',()=>ensureAudio(),{once:true}); addEventListener('keydown',()=>ensureAudio(),{once:true});
 renderTodo();
 
 /* the glare: bright when the sun is near the middle of the view and nothing solid is in front of it */
@@ -1217,18 +1380,18 @@ function stepGlare(){ _sv.copy(camera.position).addScaledVector(SUN_DIR,100).pro
 /* ---------- loop ---------- */
 let last=performance.now(), time=0;
 function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=now; time+=dt;
-  if(started) stepPlayer(dt); else attract(time);
+  if(started){ stepPlayer(dt); if(INTRO.falling&&PL.ground) landed(); } else if(INTRO.on) stepWay(dt); else titleCam(time);
   camera.updateMatrixWorld();
   stepShovel(dt,time); stepBugs(dt,time,{x:PL.x,z:PL.z,y:PL.y,speed:PL.speed},started&&lastDig&&time-lastDig.t<0.3?lastDig:null);
   stepTreasure(dt,time); stepParticles(dt); flushSand(); stepHud(dt); stepAudio(dt);
   const fx=camera.position.x, fz=camera.position.z; sun.position.set(fx+SUN_DIR.x*260,SUN_DIR.y*260,fz+SUN_DIR.z*260); sun.target.position.set(fx,0,fz);
-  sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR,3600); stepGlare();
+  sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR,3600); stepGlare(); stepLight(time,camera.position);
   renderer.clear(); renderer.render(scene,camera);
-  if(started){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
+  if(started||INTRO.on&&INTRO.t>3){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
   window.__frames=(window.__frames||0)+1; requestAnimationFrame(frame); }
 poolsDone(); resize();
-window.playpen={ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>$('beginBtn').click(),goal,look};   /* for testing */
-{ const b=$('beginBtn'); b.disabled=false; b.textContent='Grab the shovel'; }
+window.playpen={ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>{ beginWay(); INTRO.t=WAY.end; },way:()=>beginWay(),INTRO,goal,look};   /* for testing */
+{ const b=$('beginBtn'); b.disabled=false; b.textContent='Open the door'; }
 requestAnimationFrame(frame);
 })();
 </script>

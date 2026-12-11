@@ -44,14 +44,15 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 /* the title card */
 .intro{position:fixed;left:0;right:0;bottom:0;z-index:6;
   padding-left:max(24px, calc(env(safe-area-inset-left, 0px) + 16px));padding-right:max(24px, calc(env(safe-area-inset-right, 0px) + 16px));
-  padding-top:20vh;padding-bottom:calc(34px + env(safe-area-inset-bottom, 0px));
-  background:linear-gradient(to bottom, rgba(14,12,40,0), var(--scrim) 60%);transition:opacity .9s ease}
+  padding-top:calc(28px + env(safe-area-inset-top, 0px));padding-bottom:14vh;bottom:auto;top:0;
+  background:linear-gradient(to top, rgba(14,12,40,0), rgba(14,12,40,.62) 45%);transition:opacity .9s ease}
 .intro.gone{opacity:0;pointer-events:none}
 .intro-in{max-width:40rem;display:flex;flex-direction:column;gap:.9rem;align-items:flex-start}
 .kicker{font:400 1.15rem/1 var(--hand);color:var(--accent);letter-spacing:.04em}
 h1{font:400 clamp(2.3rem,7vw,4rem)/1.02 var(--display);margin:0;text-wrap:balance;text-shadow:0 2px 18px rgba(14,12,40,.5)}
 h1 em{font-style:normal;color:var(--shovel)}
 .lede{font:500 1.02rem/1.5 var(--ui);color:var(--ink-soft);margin:0;max-width:34rem}
+.listen{font:400 1rem/1.2 var(--hand);color:var(--accent)}
 .begin{background:var(--shovel);color:#2a1424;border-color:transparent;font-weight:700;padding:.95rem 1.6rem}
 .begin:hover{background:#ff8a72;border-color:transparent}
 .loading{font:400 1rem/1 var(--hand);color:var(--ink-soft)}
@@ -131,8 +132,9 @@ h1 em{font-style:normal;color:var(--shovel)}
   <div class="intro-in">
     <div class="kicker">At the bottom of the garden</div>
     <h1><em>Lennon's</em> Playpen</h1>
-    <p class="lede">Lennon is very, very small today, and the sandbox is very, very big. Grab the red shovel: dig, pile and pat the sand, climb the toy trucks, meet the bugs, and find the eight things lost in the sand.</p>
+    <p class="lede">Lennon is very, very small today, and the sandbox is very, very big. Open the red door, climb the stairs, and drop in with the red shovel: dig, pile and pat the sand, climb the toy trucks, meet the bugs, and find the eight things lost in the sand.</p>
     <button class="begin" id="beginBtn" type="button" disabled><span class="loading">Filling the sandbox…</span></button>
+    <span class="listen">Click anywhere to hear the garden. Space skips the stairs.</span>
   </div>
 </div>
 

@@ -11,7 +11,11 @@ const pick=a=>a[Math.floor(rnd()*a.length)];
    Lennon is shrunk about a hundred times. One unit is a metre as Lennon feels it (a real centimetre): he stands 1.2 tall, a real 1.8 m
    sandbox is 180 across, its boards stand 9 above the sand, a toy dump truck is 30 long, an ant is the size of a big dog, and the grass
    outside goes up like a forest. */
-const HALF=90, WALL_T=3.8, WALL_TOP=9, LAWN=-5;   /* the sand's half-width, the boards' thickness and height above the sand, and the lawn outside */
+const HALF=90, WALL_T=3.8, WALL_TOP=9, LAWN=-5;
+/* the way in: a red door on the lawn outside the north board, and behind it a stairwell going straight ahead and up, through a gap cut in
+   the top of the board, where Lennon steps out over the sand. Zw is the board's outside face, Zd the door's; top is the landing in the gap. */
+const STAIR={Zw:HALF+WALL_T, run:16.4, top:6.5, n:23, half:1.75}; STAIR.Zd=STAIR.Zw+STAIR.run+0.6;
+const inWay=(x,z,pad)=>Math.abs(x)<STAIR.half+0.6+(pad||0)&&z>STAIR.Zw-1&&z<STAIR.Zd+1+(pad||0)*0.5||Math.abs(x)<3.4+(pad||0)*0.4&&z>STAIR.Zd-1&&z<STAIR.Zd+34;   /* the stair house and the path to its door */   /* the sand's half-width, the boards' thickness and height above the sand, and the lawn outside */
 
 /* ---------- renderer & scene (as in Maleficium and Trail to the Top) ---------- */
 const canvas=$('scene');
@@ -214,7 +218,12 @@ function rayHitsSolid(o,dir,d){ for(const s of SOLIDS){ for(let t=0.2;t<d;t+=0.2
 
 /* ---------- the sandbox: four pine boards, rising out of the lawn ---------- */
 { const wood=toon({map:woodTex,color:'#d9a86c'}), endWood=toon({map:woodTex,color:'#c4925a'}), Hh=WALL_TOP-LAWN;
-  curTag='wall'; [[0,-1],[0,1],[-1,0],[1,0]].forEach(([sx,sz],i)=>{ const along=HALF*2+WALL_T*2, w=sx?WALL_T:along, d=sz?WALL_T:along, g=new THREE.BoxGeometry(w,Hh,d);
+  curTag='wall'; [[0,-1],[0,1],[-1,0],[1,0]].forEach(([sx,sz],i)=>{ const along=HALF*2+WALL_T*2, w=sx?WALL_T:along, d=sz?WALL_T:along;
+    if(sz===1){ const A=HALF+WALL_T, nh=STAIR.half;   /* the north board, with the gap cut in its top */
+      for(const [x0,x1,y1] of [[-A,-nh,WALL_TOP],[nh,A,WALL_TOP],[-nh,nh,STAIR.top]]){ const bw=x1-x0, bh=y1-LAWN, g=new THREE.BoxGeometry(bw,bh,WALL_T), uv=g.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)*(bw/40),uv.getY(k)*(bh/40));
+        part(g,[endWood,endWood,wood,wood,wood,wood],(x0+x1)/2,LAWN+bh/2,HALF+WALL_T/2,scene); solid((x0+x1)/2,HALF+WALL_T/2,0,bw/2,WALL_T/2,LAWN,y1); }
+      return; }
+    const g=new THREE.BoxGeometry(w,Hh,d);
     const uv=g.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)*(Math.max(w,d)/40),uv.getY(k)*(Hh/40));
     part(g,sx?[wood,wood,wood,wood,endWood,endWood]:[endWood,endWood,wood,wood,wood,wood],sx*(HALF+WALL_T/2),LAWN+Hh/2,sz*(HALF+WALL_T/2),scene);
     solid(sx*(HALF+WALL_T/2),sz*(HALF+WALL_T/2),0,w/2,d/2,LAWN,WALL_TOP); });
@@ -255,7 +264,7 @@ const P={ blade:pool(bladeGeo,toon({map:bladeTex,side:THREE.DoubleSide}),2600,tr
 /* the grass: a forest of blades all round the boards, thick near them and on out over the lawn, leaning every way */
 { for(let i=0;i<2600;i++){ const a=rnd()*Math.PI*2, side=Math.floor(rnd()*4), u=(rnd()*2-1)*(HALF+40), out=HALF+WALL_T+0.5+Math.pow(rnd(),1.5)*150;
     const x=side<2?u:(side===2?-out:out), z=side<2?(side===0?-out:out):u; const near=1-smooth(HALF+WALL_T,HALF+90,Math.max(Math.abs(x),Math.abs(z))), h=(18+rnd()*42)*(0.75+0.4*near), w=(1.4+rnd()*1.6)*h/40;
-    if(Math.max(Math.abs(x),Math.abs(z))<HALF+WALL_T+0.6+w*1.1) continue;   /* the blade's foot stays clear of the boards */
+    if(Math.max(Math.abs(x),Math.abs(z))<HALF+WALL_T+0.6+w*1.1||inWay(x,z,w*1.2)||x>-95&&x<36&&z>STAIR.Zw-1&&z<STAIR.Zd+95) continue;   /* (and the glade before the door is kept open to the sun) */   /* the blade's foot stays clear of the boards, the stair house and the path */
     put(P.blade,x,LAWN,z,w*2,h,w*2.2,a,GRASS[Math.floor(rnd()*6)],0,(rnd()-0.5)*0.25); } }
 
 /* clover: three heart-shaped leaves on a stalk, each as wide as a room */
@@ -294,7 +303,7 @@ function dandelion(x,y,z,h,seedy,parent){ const g=new THREE.Group(); g.position.
 /* outside the boards: dandelions and clover standing up out of the grass, close enough to tower over Lennon */
 { const ring=(n,r0,r1,f)=>{ for(let i=0;i<n;i++){ const side=i%4, u=(rnd()*2-1)*(HALF+20), out=r0+rnd()*(r1-r0); f(side<2?u:(side===2?-out:out),side<2?(side===0?-out:out):u); } };
   /* each plant keeps its own patch of lawn (taken), so no two grow through each other */
-  const taken=[], room=(x,z,r)=>taken.every(t=>Math.hypot(t[0]-x,t[1]-z)>t[2]+r);
+  const taken=[[0,STAIR.Zd+8,26]], room=(x,z,r)=>taken.every(t=>Math.hypot(t[0]-x,t[1]-z)>t[2]+r);   /* (the first patch is the way in, kept clear) */
   const spot=(r0,r1,r)=>{ for(let k=0;k<60;k++){ const side=Math.floor(rnd()*4), u=(rnd()*2-1)*(HALF+20), out=r0+rnd()*(r1-r0), x=side<2?u:(side===2?-out:out), z=side<2?(side===0?-out:out):u; if(room(x,z,r)){ taken.push([x,z,r]); return [x,z]; } } return null; };
   for(let i=0;i<14;i++){ const h=55+rnd()*35, r=h*0.36, p=spot(HALF+WALL_T+2+r,HALF+WALL_T+32+r,r); if(p) dandelion(p[0],LAWN,p[1],h,rnd()<0.35); }
   for(let i=0;i<16;i++){ const s=9+rnd()*6, p=spot(HALF+WALL_T+s*0.7,HALF+40,s*0.75); if(p) clover(p[0],LAWN,p[1],s); } }

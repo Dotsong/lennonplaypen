@@ -6,6 +6,10 @@ Open `index.html` in a browser. It is a single file: it loads [three.js r128](ht
 
 The look is Maleficium's cel style: light in three hard bands (`celRamp`), detail painted onto simple shapes as flat-color canvases, an ink line round things (`inkMat`, the screen-space line from the arena's forest), and the same title card, glass HUD and type (Young Serif, Quicksand, Patrick Hand) as Maleficium, Trail to the Top and Treehouse to the Moon. The giant bugs and plants grow from Trail to the Top's giant garden, only bigger.
 
+## The way in
+
+The title screen is Lennon standing on the lawn outside the sandbox, among clover, ferns and toadstools, with the sun coming through the leaves overhead in patches and shafts. A dirt path leads to a little wooden house leaning against the north board, with a red door and a painted sign. **Open the door** and he walks up the path, opens it, and climbs the stairwell straight ahead (lit by two lanterns and by stripes of sun through the gaps in its roof) to a gap cut in the top of the board, steps out, and drops into the sand. Space skips the stairs. The house and stairs are in `workshop/garden.js` (`STAIR` in `world.js` sets where they are).
+
 ## How to play
 
 | Control | What it does |
@@ -47,6 +51,8 @@ The sandbox is 180 across in squares of half a unit (`CELL`), and the shovel cha
 ## Light and music
 
 - **The sun** stands about 38 degrees up in the afternoon sky (`SUN_DIR`), and the light really comes from it: shadows fall away from it, the sky brightens toward it in hard steps, the light is warm, the open sky fills the shade with cool blue, and the sand throws warm light back up. Look toward it and it glares, unless something solid is in front of it.
+- **Light through the leaves:** a canopy of leaves high over the lawn is never drawn, only casts shadow, so the sun comes down through its gaps in patches that drift as the leaves move (`canopyShade`), with slanting shafts of light and motes of dust turning in them (`stepLight`).
+- **The forest** is heard all round, all the time, and is made in the page too: birds of six kinds calling from every side, near and far, crickets in the grass, cicadas swelling and fading, the leaves rustling in gusts, and now and then a woodpecker in the big tree. It is quieter, but still there, down in the sandbox. Sound starts with the first click or key, as browsers require.
 - **The music** is made as it plays, so it never quite repeats: 66 beats a minute in D major, round four chords (Dmaj7, Bm7, Gmaj7, Asus4), a soft pad, a low warm bass, and a few music-box notes in each bar, through a long reverb. It is in `play.js` under "music".
 
 ## Things to do

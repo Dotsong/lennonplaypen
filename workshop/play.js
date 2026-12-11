@@ -215,7 +215,7 @@ function ensureAudio(){ if(AC){ if(AC.state==='suspended') AC.resume(); return; 
   { const src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380; const g=AC.createGain(); g.gain.value=0.035; src.connect(f); f.connect(g); g.connect(master); src.start(); wind=g; }   /* the breeze */
   { const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=148; const lfo=AC.createOscillator(); lfo.frequency.value=23; const lg=AC.createGain(); lg.gain.value=9; lfo.connect(lg); lg.connect(o.frequency);
     const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700; const g=AC.createGain(); g.gain.value=0; o.connect(f); f.connect(g); g.connect(master); o.start(); lfo.start(); buzz=g; }
-  startMusic(); }
+  startMusic(); startForest(); }
 function setMute(m){ muted=m; if(master) master.gain.value=m?0:0.8; toast(m?'Sound off':'Sound on'); }
 
 /* ---------- music: slow and gentle, made as it plays, never quite the same twice ----------
@@ -257,18 +257,84 @@ function sfx(k,v){ if(!AC||muted) return; v=v||1;
   else if(k==='flutter'){ for(let i=0;i<6;i++) noise(0.04,'bandpass',2600,2,0.08,0.005); }
   else if(k==='curl'){ tone(420,0.18,'triangle',0.18,0,180); tone(260,0.12,'sine',0.15,0.12); }
   else if(k==='spring'){ tone(160,0.35,'triangle',0.2,0,640); }
+  else if(k==='wood'){ noise(0.09,'lowpass',700,1,0.3*v); tone(160+Math.random()*30,0.08,'triangle',0.12*v); }
+  else if(k==='creak'){ const o=tone(170,1.1,'sawtooth',0.035,0.05,120); noise(1.0,'bandpass',900,6,0.05,0.2,600); tone(240,0.5,'sawtooth',0.02,0.45,300); }
+  else if(k==='whoosh'){ noise(0.9,'bandpass',600,0.7,0.18,0.3,2400); }
   else if(k==='thump'){ tone(70,0.2,'sine',0.3*v); noise(0.12,'lowpass',400,1,0.2*v); } }
 let birdT=6; function stepAudio(dt){ if(!AC||muted) return;
   let near=1e9; for(const f of FLIERS) if(f.kind==='bee') near=Math.min(near,Math.hypot(f.x-camera.position.x,f.y-camera.position.y,f.z-camera.position.z));
   buzz.gain.value=damp(buzz.gain.value,0.09*(1-smooth(2,20,near)),6,dt);
-  birdT-=dt; if(birdT<=0){ birdT=5+Math.random()*9; const b=1800+Math.random()*1200; for(let i=0;i<3;i++) tone(b*(1+i*0.08),0.09,'sine',0.05,i*0.13,b*1.4); } }
+  if(forest){ const outside=camera.position.z>HALF+WALL_T-0.5; forest.out.gain.value=damp(forest.out.gain.value,outside?1:0.6,1.5,dt); } }
 
-/* ---------- before play: the camera drifts slowly round the dump truck, low over the sand ---------- */
-function attract(time){ const a=time*0.06+0.6, r=26, x=TRUCK.position.x+Math.sin(a)*r, z=TRUCK.position.z+Math.cos(a)*r, y=Math.max(heightAt(x,z),0)+3.2;
-  camera.position.set(x,y,z); camera.lookAt(TRUCK.position.x,TRUCK.position.y+7,TRUCK.position.z); }
+/* ---------- the forest: dense, all round, all the time ----------
+   Out on the lawn it is a deep wood to someone Lennon's size. Birds of half a dozen kinds call from every side, near and far (each call is
+   placed left or right and dulled with distance), crickets chirp in the grass, cicadas swell and fade, the leaves overhead rustle in gusts,
+   and now and then a woodpecker drums somewhere off in the big tree. It is quieter, but still there, down in the sandbox. */
+let forest=null;
+function startForest(){ if(!AC||forest) return; const out=AC.createGain(); out.gain.setValueAtTime(0.0001,AC.currentTime); out.gain.exponentialRampToValueAtTime(1,AC.currentTime+3); out.connect(master);
+  const bed=(freq,q,vol)=>{ const s=AC.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq; f.Q.value=q; const g=AC.createGain(); g.gain.value=vol; s.connect(f); f.connect(g); g.connect(out); s.start(0,Math.random()*1.5); return g; };
+  const leaves=bed(2200,0.6,0.012), canopy=bed(900,0.5,0.01);   /* the leaves, high and low; their gusts are scheduled below */
+  const crickets=[0,1,2,3,4,5].map(i=>({f:4300+Math.random()*900,per:0.42+Math.random()*0.4,next:AC.currentTime+Math.random(),pan:Math.random()*1.6-0.8,vol:0.012+Math.random()*0.014}));
+  forest={out,leaves,canopy,crickets,next:AC.currentTime+0.4,gust:AC.currentTime+2,cicada:AC.currentTime+6,peck:AC.currentTime+12};
+  setInterval(scheduleForest,200); }
+function spot(pan,vol,far){ const p=AC.createStereoPanner(); p.pan.value=pan; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=far?2600:14000; const g=AC.createGain(); g.gain.value=vol; p.connect(f); f.connect(g); g.connect(forest.out); return p; }
+function fnote(d,type,freq,t,dur,vol,f2,att){ const o=AC.createOscillator(); o.type=type; o.frequency.setValueAtTime(freq,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+(att||0.008)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.connect(g); g.connect(d); o.start(t); o.stop(t+dur+0.05); return o; }
+function fnoise(d,t,dur,freq,q,vol){ const s=AC.createBufferSource(); s.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq; f.Q.value=q; const g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(f); f.connect(g); g.connect(d); s.start(t,Math.random()); s.stop(t+dur+0.02); }
+const R_=(a,b)=>a+Math.random()*(b-a);
+const BIRDS={
+  chirp:(d,t)=>{ const f=R_(3200,4600), n=3+Math.floor(R_(0,4)); for(let i=0;i<n;i++) fnote(d,'sine',f,t+i*0.09,0.06,1,f*1.3); return n*0.09; },
+  warble:(d,t)=>{ const n=8+Math.floor(R_(0,7)); let f=R_(3000,4200); for(let i=0;i<n;i++){ f=clamp(f*R_(0.85,1.18),2600,5600); fnote(d,'triangle',f,t+i*0.065,0.06,0.8,f*R_(0.9,1.15)); } return n*0.065; },
+  trill:(d,t)=>{ const f=R_(3800,5200), n=10+Math.floor(R_(0,10)); for(let i=0;i<n;i++) fnote(d,'sine',f*(1-i*0.004),t+i*0.034,0.022,0.8); return n*0.034; },
+  thrush:(d,t)=>{ const b=R_(1500,2300), ks=[1,1.25,1.5,2,1.68]; let tt=t; for(let i=0;i<3+Math.floor(R_(0,3));i++){ const f=b*ks[Math.floor(R_(0,5))], o=fnote(d,'sine',f,tt,0.22,0.9,f*R_(0.96,1.04),0.02); o.detune.setValueAtTime(0,tt); o.detune.linearRampToValueAtTime(R_(-30,30),tt+0.2); tt+=0.24; }
+    for(let i=0;i<8;i++) fnote(d,'sine',b*2.4,tt+i*0.025,0.02,0.4); return tt-t+0.2; },
+  dove:(d,t)=>{ const b=R_(420,500); [[0,0.36,1],[0.42,0.55,1.12],[1.05,0.32,1],[1.45,0.32,0.98]].forEach(([o,du,k])=>fnote(d,'sine',b*k,t+o,du,0.9,b*k*0.96,0.08)); return 1.8; },
+  whistle:(d,t)=>{ const n=2+Math.floor(R_(0,3)); for(let i=0;i<n;i++) fnote(d,'sine',R_(4000,4500),t+i*0.3,0.24,0.9,R_(2100,2500),0.02); return n*0.3; } };
+const KINDS=Object.keys(BIRDS);
+function scheduleForest(){ if(!forest||!AC) return; const now=AC.currentTime, until=now+0.6, F=forest, dense=camera.position.z>HALF+WALL_T-0.5?1:0.5;
+  while(F.next<until){ const k=KINDS[Math.floor(Math.random()*KINDS.length)], far=Math.random()<0.5, d=spot(R_(-0.95,0.95),(far?0.02:0.045)*R_(0.6,1.2),far);
+    const len=BIRDS[k](d,F.next); if(Math.random()<0.35) BIRDS[k](d,F.next+len+R_(0.2,0.6));   /* some answer themselves */
+    F.next+=R_(0.15,0.9)/dense; }
+  for(const c of F.crickets){ while(c.next<until){ const d=spot(c.pan,c.vol,false); for(let i=0;i<3;i++) fnote(d,'sine',c.f,c.next+i*0.045,0.018,1,0,0.003); c.next+=c.per*R_(0.92,1.08); } }
+  if(F.gust<until){ const t=F.gust, g=R_(0.03,0.07); for(const [n,base] of [[F.leaves,0.012],[F.canopy,0.01]]){ n.gain.setValueAtTime(base,t); n.gain.linearRampToValueAtTime(g*(base/0.012),t+R_(0.8,1.6)); n.gain.linearRampToValueAtTime(base,t+R_(2.6,4.2)); } F.gust=t+R_(3,8); }
+  if(F.cicada<until){ const t=F.cicada, d=spot(R_(-0.7,0.7),0.03,false), s=AC.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=R_(4800,6200); f.Q.value=7;
+    const g=AC.createGain(), am=AC.createOscillator(), ag=AC.createGain(); am.frequency.value=R_(80,130); ag.gain.value=0.5; am.connect(ag); ag.connect(g.gain); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.6,t+2); g.gain.linearRampToValueAtTime(0.5,t+4); g.gain.linearRampToValueAtTime(0.0001,t+6.5);
+    s.connect(f); f.connect(g); g.connect(d); s.start(t); s.stop(t+6.6); am.start(t); am.stop(t+6.6); F.cicada=t+R_(12,26); }
+  if(F.peck<until){ const t=F.peck, d=spot(R_(-0.9,0.9),0.05,true); let tt=t; for(let i=0;i<16;i++){ fnoise(d,tt,0.012,1500,3,1); tt+=0.06-i*0.0018; } F.peck=t+R_(14,30); } }
 
-$('beginBtn').addEventListener('click',()=>{ started=true; ensureAudio(); $('intro').classList.add('gone'); ['keys','hud','todo','aim'].forEach(id=>$(id).classList.remove('gone')); $('note').classList.toggle('gone',isTouch);
-  if(isTouch||innerWidth<560) toggleTodo(true); grab(); toast('Lennon\'s Playpen','Something glints in the sand…'); });
+/* ---------- before play: Lennon on the lawn, looking up at the sandbox and its red door ---------- */
+const ZC=STAIR.Zd+13, _look=new THREE.Vector3(), _pos=new THREE.Vector3();
+function titleCam(time){ _pos.set(-3+Math.sin(time*0.23)*0.25,LAWN+EYE+0.04*Math.sin(time*0.6),ZC+Math.sin(time*0.17)*0.3); _look.set(-6.5+Math.sin(time*0.19)*0.4,LAWN+5.4+Math.sin(time*0.13)*0.3,STAIR.Zw-4);   /* the door a little right of the middle, clear of the title */
+  camera.position.copy(_pos); camera.lookAt(_look); }
+/* ---------- the way in: walk to the door, open it, climb the stairs straight ahead, step out of the gap in the board, and drop ----------
+   Each part is a stretch of time with where Lennon's eyes go from and to, and what they look at. Space skips to the drop. */
+const S_=STAIR, CLIMB=S_.n*0.36, WAY=[];
+{ const E=EYE, at=(x,y,z)=>new THREE.Vector3(x,y,z); let t=0; const seg=(dur,p1,l1,f)=>{ WAY.push({t0:t,t1:t+dur,p1,l1,f}); t+=dur; };
+  seg(2.0,at(0,LAWN+E,S_.Zd+1.9),at(0,LAWN+1.5,S_.Zd),'walk');
+  seg(1.3,at(0,LAWN+E,S_.Zd+1.8),at(0,LAWN+2.4,S_.Zd-6),'door');
+  seg(1.0,at(0,LAWN+0.5+E,S_.Zd-0.9),at(0,LAWN+4.5,S_.Zd-8),'walk');
+  seg(CLIMB,at(0,S_.top+E,S_.Zw+0.4),at(0,S_.top+3,S_.Zw-6),'climb');
+  seg(1.3,at(0,S_.top+E,HALF+0.3),at(0,0,HALF-30),'walk');
+  seg(0.7,at(0,S_.top+E,HALF+0.2),at(0,-1,HALF-28),'hold');
+  WAY.end=t; }
+const INTRO={on:false,t:0,p0:new THREE.Vector3(),l0:new THREE.Vector3(),step:-1,falling:false,creaked:false};
+function beginWay(){ if(INTRO.on||started) return; ensureAudio(); INTRO.on=true; INTRO.t=0; INTRO.p0.copy(camera.position); INTRO.l0.copy(_look); $('intro').classList.add('gone'); grab(); }
+function stepWay(dt){ const I=INTRO; I.t+=dt; let i=WAY.findIndex(s=>I.t<s.t1); if(i<0){ dropIn(); return; }
+  const s=WAY[i], u=smooth(0,1,(I.t-s.t0)/(s.t1-s.t0)), p0=i?WAY[i-1].p1:I.p0, l0=i?WAY[i-1].l1:I.l0;
+  _pos.lerpVectors(p0,s.p1,s.f==='climb'?(I.t-s.t0)/(s.t1-s.t0):u); _look.lerpVectors(l0,s.l1,u);
+  if(s.f==='climb'){ const k=(I.t-s.t0)/(s.t1-s.t0), st=Math.floor(k*S_.n); _pos.y+=Math.abs(Math.sin(k*S_.n*Math.PI))*0.12; _look.copy(_pos).add(_v1.set(0,lerp(3.6,1.2,smooth(0.7,1,k)),-6)); if(st!==I.step){ I.step=st; sfx('wood',0.7); } }
+  else if(s.f==='walk'){ const k=(I.t-s.t0)*4.2; _pos.y+=Math.abs(Math.sin(k))*0.05; const st=Math.floor(k/Math.PI); if(st!==I.step){ I.step=st; sfx(s.p1.y>S_.top?'wood':'step',0.4); } }
+  if(s.f==='door'){ if(!I.creaked){ I.creaked=true; sfx('creak'); } DOOR.pivot.rotation.y=-1.95*smooth(0,0.85,(I.t-s.t0)/(s.t1-s.t0)); }
+  camera.position.copy(_pos); camera.lookAt(_look); }
+function dropIn(){ INTRO.on=false; INTRO.falling=true; started=true; DOOR.pivot.rotation.y=-1.95;
+  PL.x=0; PL.z=HALF-0.45; PL.y=S_.top; PL.vx=0; PL.vz=-2.6; PL.vy=2.2; PL.ground=false; PL.fallFrom=S_.top; PL.yaw=0; PL.pitch=-0.25; sfx('whoosh'); }
+function landed(){ INTRO.falling=false; spray(PL.x,PL.y,PL.z,60,4,2.6); sfx('land',1); ['keys','hud','todo','aim'].forEach(id=>$(id).classList.remove('gone')); $('note').classList.toggle('gone',isTouch||locked);
+  if(isTouch||innerWidth<560) toggleTodo(true); toast('Lennon\'s Playpen','Something glints in the sand…'); }
+$('beginBtn').addEventListener('click',beginWay);
+addEventListener('keydown',e=>{ if(INTRO.on&&(e.code==='Space'||e.code==='Enter')){ INTRO.t=WAY.end; e.preventDefault(); } });
+/* the forest can only be heard once the page has been touched: the first click or key anywhere starts the sound */
+addEventListener('pointerdown',()=>ensureAudio(),{once:true}); addEventListener('keydown',()=>ensureAudio(),{once:true});
 renderTodo();
 
 /* the glare: bright when the sun is near the middle of the view and nothing solid is in front of it */
@@ -281,16 +347,16 @@ function stepGlare(){ _sv.copy(camera.position).addScaledVector(SUN_DIR,100).pro
 /* ---------- loop ---------- */
 let last=performance.now(), time=0;
 function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=now; time+=dt;
-  if(started) stepPlayer(dt); else attract(time);
+  if(started){ stepPlayer(dt); if(INTRO.falling&&PL.ground) landed(); } else if(INTRO.on) stepWay(dt); else titleCam(time);
   camera.updateMatrixWorld();
   stepShovel(dt,time); stepBugs(dt,time,{x:PL.x,z:PL.z,y:PL.y,speed:PL.speed},started&&lastDig&&time-lastDig.t<0.3?lastDig:null);
   stepTreasure(dt,time); stepParticles(dt); flushSand(); stepHud(dt); stepAudio(dt);
   const fx=camera.position.x, fz=camera.position.z; sun.position.set(fx+SUN_DIR.x*260,SUN_DIR.y*260,fz+SUN_DIR.z*260); sun.target.position.set(fx,0,fz);
-  sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR,3600); stepGlare();
+  sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR,3600); stepGlare(); stepLight(time,camera.position);
   renderer.clear(); renderer.render(scene,camera);
-  if(started){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
+  if(started||INTRO.on&&INTRO.t>3){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
   window.__frames=(window.__frames||0)+1; requestAnimationFrame(frame); }
 poolsDone(); resize();
-window.playpen={ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>$('beginBtn').click(),goal,look};   /* for testing */
-{ const b=$('beginBtn'); b.disabled=false; b.textContent='Grab the shovel'; }
+window.playpen={ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>{ beginWay(); INTRO.t=WAY.end; },way:()=>beginWay(),INTRO,goal,look};   /* for testing */
+{ const b=$('beginBtn'); b.disabled=false; b.textContent='Open the door'; }
 requestAnimationFrame(frame);

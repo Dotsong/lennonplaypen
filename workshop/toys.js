@@ -155,7 +155,7 @@ const COOKIE={x:38,z:58};
   const cg=new THREE.CylinderGeometry(3.6,3.7,1.3,28,1,false,0,Math.PI); celDeform(cg,v=>{ const r=Math.hypot(v.x,v.z); if(r>0.5) v.y+=0.12*Math.sin(Math.atan2(v.z,v.x)*9); });
   part(cg,toon({map:ck}),0,0.65,0,g); const cut=new THREE.PlaneGeometry(7.3,1.3); cut.rotateY(Math.PI/2); part(cut,toon({color:'#c98f48',side:THREE.DoubleSide}),0,0.65,0,g,false);
   solidIn(g,1.8,0,0,1.75,3.4,0,1.35);
-  for(let i=0;i<12;i++){ const a=rnd()*6.283, r=4+rnd()*4, x=COOKIE.x+Math.cos(a)*r, z=COOKIE.z+Math.sin(a)*r, s=0.25+rnd()*0.4; put(P.rock,x,heightAt(x,z)+s*0.4,z,s,s*0.8,s,rnd()*6,C('#d9a35a')); } }
+  for(let i=0;i<12;i++){ const a=rnd()*6.283, r=4+rnd()*4, x=COOKIE.x+Math.cos(a)*r, z=COOKIE.z+Math.sin(a)*r; if(underSolid(x,z,0.6)) continue; const s=0.25+rnd()*0.4; put(P.rock,x,heightAt(x,z)+s*0.4,z,s,s*0.8,s,rnd()*6,C('#d9a35a')); } }
 
 curTag='acorn';
 /* acorns, and acorn cups, dropped from the big tree */
