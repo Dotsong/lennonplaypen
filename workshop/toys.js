@@ -15,7 +15,8 @@ function wheel(parent,x,y,z,R,w,hub){ const g=new THREE.Group(); g.position.set(
   return g; }
 function labelTex(text,bg,fg,w,h){ return celTex(w||256,h||96,(x,W,H)=>{ x.fillStyle=bg; x.fillRect(0,0,W,H); x.strokeStyle=fg; x.lineWidth=6; x.strokeRect(6,6,W-12,H-12); x.fillStyle=fg; x.font='700 '+Math.round(H*0.52)+'px Quicksand, Trebuchet MS, sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(text,W/2,H/2+2); }); }
 function decal(parent,tex,w,h,x,y,z,ry){ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),toon({map:tex})); m.position.set(x,y,z); m.rotation.y=ry||0; parent.add(m); return m; }
-function toyAt(x,z,yaw,sinkBy,bankR,bankH){ bank(x,z,bankR,bankH); const g=new THREE.Group(); g.position.set(x,heightAt(x,z)-sinkBy,z); g.rotation.y=yaw; scene.add(g); return g; }
+const TOYS=[];
+function toyAt(x,z,yaw,sinkBy,bankR,bankH){ bank(x,z,bankR,bankH); const g=new THREE.Group(); TOYS.push(g); g.userData.tag=curTag; g.position.set(x,heightAt(x,z)-sinkBy,z); g.rotation.y=yaw; scene.add(g); return g; }
 
 /* the dump truck: yellow cab, its bed tipped up as if it was dumping when it was left. A craft stick leans against the back of the bed. */
 curTag='truck'; const TRUCK=toyAt(6,-18,0.55,2.0,17,0.9);
@@ -115,7 +116,7 @@ curTag='cone';
 const coneTex=celTex(64,128,(x,W,H)=>{ x.fillStyle='#ff7a2e'; x.fillRect(0,0,W,H); x.fillStyle='#fff7ee'; x.fillRect(0,H*0.32,W,H*0.14); x.fillRect(0,H*0.6,W,H*0.1); });
 [[-4,-2,0],[2.5,4,0],[-9,6,1],[28,-4,0]].forEach(([x,z,down],i)=>{ const g=new THREE.Group(); g.position.set(x,heightAt(x,z)-0.1,z); g.rotation.y=i*1.7; scene.add(g);
   const c=new THREE.Group(); g.add(c); part(lathe([[2.4,0],[2.4,0.4],[1.4,0.45],[0.3,5],[0.0001,5.05]],18),toon({map:coneTex}),0,0,0,c); part(rbox(5.2,0.5,5.2,0.2),plastic('#ff7a2e'),0,0.25,0,c);
-  if(down){ c.rotation.z=Math.PI/2; c.position.y=2.5; solidIn(g,2.5,0,0,2.6,1.6,-1,2.6); } else solidIn(g,0,0,0,1.2,1.2,0,5); });
+  if(down){ c.rotation.z=Math.PI/2; c.position.y=2.5; solidIn(g,-2.5,0,0,2.6,2.6,-1,5.1); } else solidIn(g,0,0,0,1.2,1.2,0,5); });
 
 /* a sand pail lying on its side, open to the light: Lennon can walk right in */
 curTag='pail'; const PAIL=toyAt(-62,-6,0.2,0.4,12,0.4);
@@ -169,7 +170,7 @@ acorn(-40,-6,1.2,true); acorn(-44,-2,1.0,false); acorn(52,6,1.3,true); acorn(-8,
 
 curTag='';
 /* weeds that have come up through the sand in the two bare corners, and clover by the boards */
-dandelion(81,-80,0,26,true); dandelion(-80,81,0,30,false);
+dandelion(81,heightAt(81,-80)-0.2,-80,26,true); dandelion(-80,heightAt(-80,81)-0.2,81,30,false);
 [[-72,-86,3.4],[86,22,3.8],[8,86,3.2],[-86,-38,3.6],[-86,40,3.0]].forEach(([x,z,s])=>{ clover(x,heightAt(x,z)-0.1,z,s); solid(x,z,0,0.35,0.35,-5,s*1.3); });
 for(const d of [[81,-80],[-80,81]]) solid(d[0],d[1],0,0.4,0.4,-5,40);
 
@@ -209,5 +210,13 @@ treasure('an orange crayon',12,-62,1.0,g=>{ const wr=celTex(256,64,(x,W,H)=>{ x.
 treasure('a little brass key',30,74,1.1,g=>{ const br=toon({color:'#d6b04a',emissive:0xffffff,emissiveMap:gleamTex}), k=new THREE.Group(); k.rotation.x=-Math.PI/2; k.position.y=0.25; g.add(k);
   part(new THREE.TorusGeometry(1.1,0.32,8,22),br,-2.2,0,0,k); part(rbox(3.6,0.5,0.4,0.15),br,0.6,0,0,k); part(rbox(0.5,1.0,0.4,0.15),br,1.8,-0.6,0,k); part(rbox(0.5,0.7,0.4,0.15),br,1.0,-0.45,0,k); },
   x=>{ x.strokeStyle='#d6b04a'; x.lineWidth=9; x.beginPath(); x.arc(20,32,10,0,7); x.stroke(); x.beginPath(); x.moveTo(30,32); x.lineTo(56,32); x.moveTo(50,32); x.lineTo(50,42); x.moveTo(42,32); x.lineTo(42,39); x.stroke(); });
+/* nothing lies inside anything else: a spot is taken if it is under a toy, a stalk or an acorn */
+function underSolid(x,z,pad){ for(const s of SOLIDS){ if(s.tag==='wall'||s.tag==='seat') continue; const [lx,lz]=toLocal(s,x,z); if(Math.abs(lx)<s.hx+pad&&Math.abs(lz)<s.hz+pad) return true; } return false; }
+/* pebbles (a real grain of gravel is a boulder here), that settle as the sand shifts */
+{ const RK=['#b9b2a6','#a49c90','#cfc6b6','#8d8a86','#d8c3a2'].map(C);
+  for(let i=0;i<320;i++){ const x=(rnd()*2-1)*(HALF-3), z=(rnd()*2-1)*(HALF-3); if(underSolid(x,z,1.2)) continue; const s=0.18+Math.pow(rnd(),2.4)*0.9, ry=rnd()*6, sy=0.6+rnd()*0.3, col=RK[Math.floor(rnd()*5)];
+    const k=put(P.rock,x,heightAt(x,z)+s*0.25,z,s*1.15,s*sy,s,ry,col,rnd()*0.5,rnd()*0.5); let lastY=null;
+    conform.push(()=>{ const y=heightAt(x,z)+s*0.25; if(lastY!==null&&Math.abs(y-lastY)<0.01) return; lastY=y; _e.set(0,ry,0,'YXZ'); _q.setFromEuler(_e); _m.compose(_p.set(x,y,z),_q,_s.set(s*1.15,s*sy,s)); P.rock.m.setMatrixAt(k,_m); P.rock.m.instanceMatrix.needsUpdate=true; }); } }
+
 for(const t of TREASURE){ for(let j=0;j<W1;j++) for(let i=0;i<W1;i++){ const d=Math.hypot(cx(i)-t.x,cx(j)-t.z); if(d<3){ const k=j*W1+i; packed[k]=0; } } t.y=heightAt(t.x,t.z)-t.depth; t.g.position.y=t.y; }
 shadeRows(0,N); sPos.needsUpdate=sNor.needsUpdate=sCol.needsUpdate=true; conformAll();

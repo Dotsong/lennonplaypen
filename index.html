@@ -33,6 +33,8 @@ html,body,button{touch-action:manipulation}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ink);font-family:var(--ui)}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+/* the sun's glare, when Lennon looks toward it */
+#glare{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at var(--gx,50%) var(--gy,30%),rgba(255,244,214,.85) 0,rgba(255,226,170,.35) 9%,rgba(255,214,150,.12) 26%,rgba(255,214,150,0) 55%)}
 button{font:600 1rem/1 var(--ui);color:var(--ink);background:var(--glass);border:1px solid var(--glass-edge);border-radius:999px;padding:.8rem 1.3rem;cursor:pointer;
   -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);letter-spacing:.02em;transition:background .3s,border-color .3s}
 button:hover{background:rgba(60,48,110,.6);border-color:rgba(255,226,200,.55)}
@@ -85,6 +87,7 @@ h1 em{font-style:normal;color:var(--shovel)}
   background:var(--glass);border:1px solid var(--glass-edge);border-radius:16px;padding:.65rem .8rem;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:opacity .6s}
 .todo-h{display:flex;justify-content:space-between;align-items:center;font:400 1.15rem/1 var(--hand);gap:.5rem;white-space:nowrap}
 .todo-h button{padding:.25rem .55rem;font:400 .85rem/1 var(--hand);border-radius:8px}
+.todo-b{display:flex;gap:4px}
 .todo ul{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.36rem}
 .todo li{display:flex;gap:.5rem;align-items:flex-start;font:600 .8rem/1.25 var(--ui);color:var(--ink-soft)}
 .todo li::before{content:"";flex:none;width:.95rem;height:.95rem;margin-top:.02rem;border-radius:5px;border:1.5px solid rgba(255,226,200,.5);box-sizing:border-box}
@@ -122,6 +125,7 @@ h1 em{font-style:normal;color:var(--shovel)}
 <body>
 
 <canvas id="scene" aria-label="A giant sandbox seen through Lennon's eyes"></canvas>
+<div id="glare"></div>
 
 <div class="intro" id="intro">
   <div class="intro-in">
@@ -145,7 +149,7 @@ h1 em{font-style:normal;color:var(--shovel)}
 </div>
 
 <div class="todo gone" id="todo" aria-label="Things to do">
-  <div class="todo-h"><span>Things to do</span><button type="button" id="todoBtn" aria-expanded="true">Hide</button></div>
+  <div class="todo-h"><span>Things to do</span><span class="todo-b"><button type="button" id="musicBtn" aria-pressed="true" aria-label="Music">♪ On</button><button type="button" id="todoBtn" aria-expanded="true">Hide</button></span></div>
   <ul id="todoList"></ul>
 </div>
 
@@ -157,7 +161,8 @@ h1 em{font-style:normal;color:var(--shovel)}
   <kbd>Left click</kbd><span>Dig (hold to keep digging)</span>
   <kbd>Right click</kbd><span>Tip the sand out</span>
   <kbd>F</kbd><span>Pat the sand down</span>
-  <kbd>M</kbd><span>Sound on or off</span>
+  <kbd>N</kbd><span>Music on or off</span>
+  <kbd>M</kbd><span>All sound on or off</span>
 </div>
 
 <div class="pad" id="stick"><div id="nub"></div></div>
@@ -196,7 +201,7 @@ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.autoClear=false;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(72,1,0.05,5000);
-scene.fog=new THREE.FogExp2(0xe9e6c8,0.0007);
+scene.fog=new THREE.FogExp2(0xeee3c6,0.0007);
 const inkU={uTh:{value:0.0036},uAsp:{value:1}};
 function resize(){ const w=innerWidth,h=innerHeight, tall=w<h; renderer.setSize(w,h,false); camera.aspect=w/h; camera.fov=tall?90:72; camera.updateProjectionMatrix(); vmCam.aspect=w/h; vmCam.fov=tall?84:58; vmCam.updateProjectionMatrix();   /* a phone held upright gets a wider view */
   inkU.uAsp.value=w/h;
@@ -208,11 +213,13 @@ function alphaTex(size,alphaAt){
   for(let y=0;y<size;y++) for(let x=0;x<size;x++){ const i=(y*size+x)*4, a=clamp(alphaAt((x+0.5)/size,(y+0.5)/size),0,1); d[i]=d[i+1]=d[i+2]=255; d[i+3]=Math.round(a*255); }
   const t=new THREE.DataTexture(d,size,size,THREE.RGBAFormat); t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.needsUpdate=true; return t; }
 
-const hemi=new THREE.HemisphereLight(0xfff4d6,0x9a8a5e,0.72); scene.add(hemi);
-const SUN_DIR=new THREE.Vector3(-0.42,0.8,0.43).normalize();
-const sun=new THREE.DirectionalLight(0xfff0cf,0.92); scene.add(sun); scene.add(sun.target);
+/* The light: a warm afternoon sun about 38 degrees up, with the shadows falling away from it; a cool blue fill from the open sky; and warm
+   light thrown back up off the sand. The sun itself is in the sky where the light comes from (SUN_DIR), and glares when Lennon looks at it. */
+const hemi=new THREE.HemisphereLight(0xcfe2ff,0xe0b97a,0.62); scene.add(hemi);
+const SUN_DIR=new THREE.Vector3(-0.6,0.62,0.5).normalize();
+const sun=new THREE.DirectionalLight(0xffe6bd,1.05); scene.add(sun); scene.add(sun.target);
 sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.05;
-{ const sc=sun.shadow.camera; sc.left=-48; sc.right=48; sc.top=48; sc.bottom=-48; sc.near=1; sc.far=420; }
+{ const sc=sun.shadow.camera; sc.left=-52; sc.right=52; sc.top=52; sc.bottom=-52; sc.near=1; sc.far=520; }
 const C=h=>new THREE.Color(h);
 
 /* ---------- the cel kit (from Maleficium) ---------- */
@@ -274,10 +281,16 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(4000,32,16),new THREE.MeshBasi
   map:celTex(2048,1024,(x,W,H)=>{ let sd=5; const R=()=>(sd=(sd*16807)%2147483647)/2147483647, el=d=>H*(0.5-d/180);
     x.fillStyle='#4f8fd0'; x.fillRect(0,0,W,H);
     [[52,'#62a0d8'],[34,'#7db4de'],[20,'#a3cbe0'],[9,'#cfe2d8']].forEach(([d,c],i)=>{ x.fillStyle=c; x.beginPath(); x.moveTo(0,H); for(let k=0;k<=64;k++) x.lineTo(k/64*W,el(d)+7*Math.sin(k/64*6.283*(3+i)+i)); x.lineTo(W,H); x.closePath(); x.fill(); });
-    x.fillStyle='#e9e6c8'; x.fillRect(0,el(2.5),W,H); x.fillStyle='#b5cf8c'; x.fillRect(0,el(-4),W,H);
+    { const phi=Math.atan2(SUN_DIR.z,-SUN_DIR.x), u=((phi/(Math.PI*2))%1+1)%1, e=Math.asin(SUN_DIR.y)*180/Math.PI, sx=u*W, sy=el(e), st=1/Math.cos(e*Math.PI/180);   /* the sky brightens toward the sun, in hard steps */
+      [[300,'#8ec0e6'],[190,'#a9d0ea'],[110,'#cfe3ec'],[58,'#f2ecd8']].forEach(([r,c])=>{ for(const ox of [-W,0,W]){ x.fillStyle=c; x.beginPath(); x.ellipse(sx+ox,sy,r*st,r,0,0,7); x.fill(); } }); }
+    x.fillStyle='#eee3c6'; x.fillRect(0,el(2.5),W,H); x.fillStyle='#b5cf8c'; x.fillRect(0,el(-4),W,H);
     for(let i=0;i<12;i++){ const cx=(i+R()*0.6)/12*W, cy=el(22+R()*30), w=70+R()*100, puffs=[]; for(let k=0;k<6;k++) puffs.push([cx+(k-2.5)*w*0.3+(R()-0.5)*14,cy-(k%2?16:4)-R()*12,w*(0.2+R()*0.12)]);
       for(const ox of [-W,0,W]){ x.fillStyle='#dbe8f2'; puffs.forEach(([a,b,r])=>{ x.beginPath(); x.ellipse(a+ox,b+9,r*1.06,r*0.62,0,0,7); x.fill(); }); x.fillStyle='#ffffff'; puffs.forEach(([a,b,r])=>{ x.beginPath(); x.ellipse(a+ox,b,r,r*0.6,0,0,7); x.fill(); }); } } })}));
 sky.renderOrder=-2; scene.add(sky);
+/* the sun: a white-gold disc with two hard-edged halos, always the same far distance away along SUN_DIR */
+const sunDisc=new THREE.Sprite(new THREE.SpriteMaterial({map:celTex(256,256,(x,W,H)=>{ x.clearRect(0,0,W,H); const c=W/2;
+    [[0.5,'rgba(255,236,190,0.16)'],[0.33,'rgba(255,240,205,0.34)'],[0.19,'#fffdf2']].forEach(([r,col])=>{ x.fillStyle=col; x.beginPath(); x.arc(c,c,r*W,0,7); x.fill(); }); }),fog:false,depthWrite:false,transparent:true}));
+sunDisc.scale.setScalar(560); sunDisc.renderOrder=-1; scene.add(sunDisc);
 
 /* ---------- the sand ----------
    One sheet, 180 across, in squares of half a unit. Its heights are what the shovel changes. Sand that has been dug down into is darker and
@@ -420,8 +433,8 @@ const P={ blade:pool(bladeGeo,toon({map:bladeTex,side:THREE.DoubleSide}),2600,tr
 
 /* the grass: a forest of blades all round the boards, thick near them and on out over the lawn, leaning every way */
 { for(let i=0;i<2600;i++){ const a=rnd()*Math.PI*2, side=Math.floor(rnd()*4), u=(rnd()*2-1)*(HALF+40), out=HALF+WALL_T+0.5+Math.pow(rnd(),1.5)*150;
-    const x=side<2?u:(side===2?-out:out), z=side<2?(side===0?-out:out):u; if(Math.max(Math.abs(x),Math.abs(z))<HALF+WALL_T+0.5) continue;
-    const near=1-smooth(HALF+WALL_T,HALF+90,Math.max(Math.abs(x),Math.abs(z))), h=(18+rnd()*42)*(0.75+0.4*near), w=(1.4+rnd()*1.6)*h/40;
+    const x=side<2?u:(side===2?-out:out), z=side<2?(side===0?-out:out):u; const near=1-smooth(HALF+WALL_T,HALF+90,Math.max(Math.abs(x),Math.abs(z))), h=(18+rnd()*42)*(0.75+0.4*near), w=(1.4+rnd()*1.6)*h/40;
+    if(Math.max(Math.abs(x),Math.abs(z))<HALF+WALL_T+0.6+w*1.1) continue;   /* the blade's foot stays clear of the boards */
     put(P.blade,x,LAWN,z,w*2,h,w*2.2,a,GRASS[Math.floor(rnd()*6)],0,(rnd()-0.5)*0.25); } }
 
 /* clover: three heart-shaped leaves on a stalk, each as wide as a room */
@@ -459,31 +472,49 @@ function dandelion(x,y,z,h,seedy,parent){ const g=new THREE.Group(); g.position.
 
 /* outside the boards: dandelions and clover standing up out of the grass, close enough to tower over Lennon */
 { const ring=(n,r0,r1,f)=>{ for(let i=0;i<n;i++){ const side=i%4, u=(rnd()*2-1)*(HALF+20), out=r0+rnd()*(r1-r0); f(side<2?u:(side===2?-out:out),side<2?(side===0?-out:out):u); } };
-  ring(14,HALF+10,HALF+60,(x,z)=>dandelion(x,LAWN,z,55+rnd()*35,rnd()<0.35));
-  ring(16,HALF+7,HALF+40,(x,z)=>clover(x,LAWN,z,9+rnd()*6)); }
+  /* each plant keeps its own patch of lawn (taken), so no two grow through each other */
+  const taken=[], room=(x,z,r)=>taken.every(t=>Math.hypot(t[0]-x,t[1]-z)>t[2]+r);
+  const spot=(r0,r1,r)=>{ for(let k=0;k<60;k++){ const side=Math.floor(rnd()*4), u=(rnd()*2-1)*(HALF+20), out=r0+rnd()*(r1-r0), x=side<2?u:(side===2?-out:out), z=side<2?(side===0?-out:out):u; if(room(x,z,r)){ taken.push([x,z,r]); return [x,z]; } } return null; };
+  for(let i=0;i<14;i++){ const h=55+rnd()*35, r=h*0.36, p=spot(HALF+WALL_T+2+r,HALF+WALL_T+32+r,r); if(p) dandelion(p[0],LAWN,p[1],h,rnd()<0.35); }
+  for(let i=0;i<16;i++){ const s=9+rnd()*6, p=spot(HALF+WALL_T+s*0.7,HALF+40,s*0.75); if(p) clover(p[0],LAWN,p[1],s); } }
 
-/* the big tree the leaves fell from: far off across the lawn, and enormous */
-{ const bark=grey(128,256,(x,W,H,R)=>{ x.strokeStyle='#bdbdbd'; x.lineWidth=6; for(let k=0;k<9;k++){ const x0=(k+0.5)/9*W; x.beginPath(); for(let y=-4;y<=H+4;y+=10){ const xx=x0+7*Math.sin(y*0.05+k*2.1); y<0?x.moveTo(xx,y):x.lineTo(xx,y); } x.stroke(); } });
-  bark.wrapS=bark.wrapT=THREE.RepeatWrapping; bark.repeat.set(3,4);
-  const T=new THREE.Group(); T.position.set(420,LAWN,-520); scene.add(T);
-  part(lathe([[70,0],[46,30],[36,120],[33,700],[30,1600]],18),toon({map:bark,color:'#7a5c44'}),0,0,0,T);
-  for(let k=0;k<7;k++){ const a=k/7*6.283+0.3; const r=part(new THREE.SphereGeometry(1,8,6),toon({color:'#6f5240'}),Math.cos(a)*62,6,Math.sin(a)*62,T); r.scale.set(46,14,20); r.rotation.y=-a; }   /* roots */
- }
-
+/* The big tree the leaves fell from, far off across the lawn: a trunk as wide as a house is long, flaring into roots, with great limbs that
+   fork and fork again, and a canopy of leaf clumps high over everything. Its limbs are tapered pieces of trunk laid end to end along curves;
+   its leaves are blobs, painted like Maleficium's forest crowns, each in its own green. */
+const leafTex=grey(256,128,(x,W,H,R)=>{ x.fillStyle='#c4c4c4'; x.beginPath(); x.moveTo(0,H); for(let k=0;k<=16;k++) x.lineTo(k/16*W,H*0.6+(k%2?-9:8)); x.lineTo(W,H); x.closePath(); x.fill();
+  x.strokeStyle='#acacac'; x.lineWidth=3; for(let i=0;i<46;i++){ const X=R()*W, Y=10+R()*(H-24), r=6+R()*6; x.beginPath(); x.arc(X,Y,r,0.25,Math.PI-0.25); x.stroke(); } });
+const TREE={x:420,z:-520};
+{ const bark=grey(128,256,(x,W,H,R)=>{ x.strokeStyle='#bdbdbd'; x.lineWidth=6; for(let k=0;k<9;k++){ const x0=(k+0.5)/9*W; x.beginPath(); for(let y=-4;y<=H+4;y+=10){ const xx=x0+7*Math.sin(y*0.05+k*2.1); y<0?x.moveTo(xx,y):x.lineTo(xx,y); } x.stroke(); }
+    x.fillStyle='#a8a8a8'; for(let i=0;i<5;i++){ x.beginPath(); x.ellipse(R()*W,R()*H,6,12,0,0,7); x.fill(); } });
+  bark.wrapS=bark.wrapT=THREE.RepeatWrapping; bark.repeat.set(3,5);
+  const BARK=C('#7a5c44'), barkMat=toon({map:bark,color:0xffffff}), T=new THREE.Group(); T.position.set(TREE.x,LAWN,TREE.z); scene.add(T);
+  const TOP=640; part(lathe([[78,0],[52,26],[42,110],[36,360],[30,TOP],[22,TOP+60]],20),toon({map:bark,color:'#7a5c44'}),0,0,0,T);
+  for(let k=0;k<7;k++){ const a=k/7*6.283+0.3; const r=part(new THREE.SphereGeometry(1,10,8),toon({color:'#6f5240'}),Math.cos(a)*66,4,Math.sin(a)*66,T); r.scale.set(48,15,22); r.rotation.y=-a; }   /* roots */
+  const limbGeo=new THREE.CylinderGeometry(0.72,1,1,10); limbGeo.translate(0,0.5,0);
+  const limbs=pool(limbGeo,barkMat,260,false,true), clumps=pool(new THREE.SphereGeometry(1,12,9),toon({map:leafTex,color:0xffffff}),420,false,true);
+  const LEAF=['#4f8a4b','#5d9b4f','#46803f','#6aa857','#3f7a4a'].map(C), up=new THREE.Vector3(0,1,0), q=new THREE.Quaternion(), d=new THREE.Vector3(), m=new THREE.Matrix4(), sc=new THREE.Vector3();
+  /* one limb: a curve of tapering pieces from a to b, and, at its end, forks or leaves */
+  const limb=(a,b,r0,depth)=>{ const mid=a.clone().lerp(b,0.5).add(new THREE.Vector3((rnd()-0.5)*0.2,0.18,(rnd()-0.5)*0.2).multiplyScalar(a.distanceTo(b))), cv=new THREE.QuadraticBezierCurve3(a,mid,b), n=4;
+    for(let k=0;k<n;k++){ const p0=cv.getPoint(k/n), p1=cv.getPoint((k+1)/n), r=r0*(1-0.5*k/n); d.subVectors(p1,p0); const L=d.length(); q.setFromUnitVectors(up,d.normalize());
+      m.compose(p0.clone().add(T.position),q,sc.set(r,L*1.04,r)); limbs.m.setMatrixAt(limbs.n,m); limbs.m.setColorAt(limbs.n,BARK); limbs.n++; }
+    const dir=b.clone().sub(a).normalize();
+    if(depth<2){ const forks=depth===0?3:2; for(let f=0;f<forks;f++){ const az=rnd()*6.283, nd=dir.clone().add(new THREE.Vector3(Math.cos(az)*0.8,0.35+rnd()*0.4,Math.sin(az)*0.8)).normalize(), len=a.distanceTo(b)*(0.55+rnd()*0.2); limb(b.clone(),b.clone().addScaledVector(nd,len),r0*0.5,depth+1); } }
+    const blobs=depth===2?5:depth===1?3:2;   /* leaves: a heap of clumps round the end of every limb */
+    for(let k=0;k<blobs;k++){ const s=(depth===2?70:95)+rnd()*60, p=b.clone().add(new THREE.Vector3((rnd()-0.5)*1.6*s,(rnd()-0.2)*0.9*s,(rnd()-0.5)*1.6*s)).add(T.position);
+      put(clumps,p.x,p.y,p.z,s,s*0.68,s,rnd()*6,LEAF[Math.floor(rnd()*5)]); } };
+  for(let i=0;i<8;i++){ const az=i/8*6.283+rnd()*0.5, h=TOP*(0.55+rnd()*0.45), out=260+rnd()*160, a=new THREE.Vector3(0,h,0), b=new THREE.Vector3(Math.cos(az)*out,h+140+rnd()*160,Math.sin(az)*out); limb(a,b,24-i*1.2,0); }
+  limb(new THREE.Vector3(0,TOP,0),new THREE.Vector3(30,TOP+300,-20),20,0);
+  for(let k=0;k<26;k++){ const a=rnd()*6.283, r=rnd()*330, s=120+rnd()*80; put(clumps,TREE.x+Math.cos(a)*r,LAWN+TOP+160+rnd()*260,TREE.z+Math.sin(a)*r,s,s*0.6,s,rnd()*6,LEAF[Math.floor(rnd()*5)]); }   /* the crown fills in */
+}
 /* ---------- things lying on the sand ---------- */
-/* pebbles (a real grain of gravel is a boulder here), that settle as the sand shifts */
-{ const RK=['#b9b2a6','#a49c90','#cfc6b6','#8d8a86','#d8c3a2'].map(C);
-  for(let i=0;i<320;i++){ const x=(rnd()*2-1)*(HALF-3), z=(rnd()*2-1)*(HALF-3), s=0.18+Math.pow(rnd(),2.4)*0.9, ry=rnd()*6, sy=0.6+rnd()*0.3, col=RK[Math.floor(rnd()*5)];
-    const k=put(P.rock,x,heightAt(x,z)+s*0.25,z,s*1.15,s*sy,s,ry,col,rnd()*0.5,rnd()*0.5); let lastY=null;
-    conform.push(()=>{ const y=heightAt(x,z)+s*0.25; if(lastY!==null&&Math.abs(y-lastY)<0.01) return; lastY=y; _e.set(0,ry,0,'YXZ'); _q.setFromEuler(_e); _m.compose(_p.set(x,y,z),_q,_s.set(s*1.15,s*sy,s)); P.rock.m.setMatrixAt(k,_m); P.rock.m.instanceMatrix.needsUpdate=true; }); } }
-
 /* fallen leaves from the tree: flat, veined, a little curled, as big as a rug or a room. They lie on the sand and follow it as it moves. */
 function leafShape(kind){ const sh=new THREE.Shape();
   if(kind===0){ const pts=[[0,0],[0.18,0.2],[0.5,0.18],[0.38,0.4],[0.62,0.62],[0.3,0.62],[0.26,0.86],[0,1.12],[-0.26,0.86],[-0.3,0.62],[-0.62,0.62],[-0.38,0.4],[-0.5,0.18],[-0.18,0.2]]; sh.moveTo(0,0); pts.forEach(p=>sh.lineTo(p[0],p[1])); }   /* maple */
   else { sh.moveTo(0,0); for(let k=0;k<=7;k++){ const t=k/7, w=0.32*Math.sin(t*Math.PI)*(1+0.25*(k%2)); sh.lineTo(w,t); } for(let k=7;k>=0;k--){ const t=k/7, w=0.32*Math.sin(t*Math.PI)*(1+0.25*(k%2)); sh.lineTo(-w,t); } }   /* oak-ish */
   return sh; }
 const veinTex=celTex(128,128,(x,W,H)=>{ x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.strokeStyle='#d9cfc4'; x.lineWidth=3; x.beginPath(); x.moveTo(W/2,H); x.lineTo(W/2,0); for(let k=1;k<6;k++){ const y=H-k*H/6; x.moveTo(W/2,y+10); x.lineTo(W*0.12,y-12); x.moveTo(W/2,y+10); x.lineTo(W*0.88,y-12); } x.stroke(); });
-function fallenLeaf(x,z,s,ry,col,kind){ const g=new THREE.ShapeGeometry(leafShape(kind),6); g.rotateX(-Math.PI/2);
+const LEAVES=[];
+function fallenLeaf(x,z,s,ry,col,kind){ LEAVES.push({x,z,r:s*0.6}); const g=new THREE.ShapeGeometry(leafShape(kind),6); g.rotateX(-Math.PI/2);
   const uv=g.attributes.uv, p=g.attributes.position; for(let i=0;i<uv.count;i++) uv.setXY(i,p.getX(i)+0.5,-p.getZ(i)/1.12);
   g.scale(s,1,s); const base=Float32Array.from(p.array), c=Math.cos(ry), sn=Math.sin(ry);
   const m=new THREE.Mesh(g,toon({map:veinTex,color:col,side:THREE.DoubleSide})); m.receiveShadow=true; scene.add(m);
@@ -508,7 +539,8 @@ function wheel(parent,x,y,z,R,w,hub){ const g=new THREE.Group(); g.position.set(
   return g; }
 function labelTex(text,bg,fg,w,h){ return celTex(w||256,h||96,(x,W,H)=>{ x.fillStyle=bg; x.fillRect(0,0,W,H); x.strokeStyle=fg; x.lineWidth=6; x.strokeRect(6,6,W-12,H-12); x.fillStyle=fg; x.font='700 '+Math.round(H*0.52)+'px Quicksand, Trebuchet MS, sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(text,W/2,H/2+2); }); }
 function decal(parent,tex,w,h,x,y,z,ry){ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),toon({map:tex})); m.position.set(x,y,z); m.rotation.y=ry||0; parent.add(m); return m; }
-function toyAt(x,z,yaw,sinkBy,bankR,bankH){ bank(x,z,bankR,bankH); const g=new THREE.Group(); g.position.set(x,heightAt(x,z)-sinkBy,z); g.rotation.y=yaw; scene.add(g); return g; }
+const TOYS=[];
+function toyAt(x,z,yaw,sinkBy,bankR,bankH){ bank(x,z,bankR,bankH); const g=new THREE.Group(); TOYS.push(g); g.userData.tag=curTag; g.position.set(x,heightAt(x,z)-sinkBy,z); g.rotation.y=yaw; scene.add(g); return g; }
 
 /* the dump truck: yellow cab, its bed tipped up as if it was dumping when it was left. A craft stick leans against the back of the bed. */
 curTag='truck'; const TRUCK=toyAt(6,-18,0.55,2.0,17,0.9);
@@ -608,7 +640,7 @@ curTag='cone';
 const coneTex=celTex(64,128,(x,W,H)=>{ x.fillStyle='#ff7a2e'; x.fillRect(0,0,W,H); x.fillStyle='#fff7ee'; x.fillRect(0,H*0.32,W,H*0.14); x.fillRect(0,H*0.6,W,H*0.1); });
 [[-4,-2,0],[2.5,4,0],[-9,6,1],[28,-4,0]].forEach(([x,z,down],i)=>{ const g=new THREE.Group(); g.position.set(x,heightAt(x,z)-0.1,z); g.rotation.y=i*1.7; scene.add(g);
   const c=new THREE.Group(); g.add(c); part(lathe([[2.4,0],[2.4,0.4],[1.4,0.45],[0.3,5],[0.0001,5.05]],18),toon({map:coneTex}),0,0,0,c); part(rbox(5.2,0.5,5.2,0.2),plastic('#ff7a2e'),0,0.25,0,c);
-  if(down){ c.rotation.z=Math.PI/2; c.position.y=2.5; solidIn(g,2.5,0,0,2.6,1.6,-1,2.6); } else solidIn(g,0,0,0,1.2,1.2,0,5); });
+  if(down){ c.rotation.z=Math.PI/2; c.position.y=2.5; solidIn(g,-2.5,0,0,2.6,2.6,-1,5.1); } else solidIn(g,0,0,0,1.2,1.2,0,5); });
 
 /* a sand pail lying on its side, open to the light: Lennon can walk right in */
 curTag='pail'; const PAIL=toyAt(-62,-6,0.2,0.4,12,0.4);
@@ -662,7 +694,7 @@ acorn(-40,-6,1.2,true); acorn(-44,-2,1.0,false); acorn(52,6,1.3,true); acorn(-8,
 
 curTag='';
 /* weeds that have come up through the sand in the two bare corners, and clover by the boards */
-dandelion(81,-80,0,26,true); dandelion(-80,81,0,30,false);
+dandelion(81,heightAt(81,-80)-0.2,-80,26,true); dandelion(-80,heightAt(-80,81)-0.2,81,30,false);
 [[-72,-86,3.4],[86,22,3.8],[8,86,3.2],[-86,-38,3.6],[-86,40,3.0]].forEach(([x,z,s])=>{ clover(x,heightAt(x,z)-0.1,z,s); solid(x,z,0,0.35,0.35,-5,s*1.3); });
 for(const d of [[81,-80],[-80,81]]) solid(d[0],d[1],0,0.4,0.4,-5,40);
 
@@ -702,6 +734,14 @@ treasure('an orange crayon',12,-62,1.0,g=>{ const wr=celTex(256,64,(x,W,H)=>{ x.
 treasure('a little brass key',30,74,1.1,g=>{ const br=toon({color:'#d6b04a',emissive:0xffffff,emissiveMap:gleamTex}), k=new THREE.Group(); k.rotation.x=-Math.PI/2; k.position.y=0.25; g.add(k);
   part(new THREE.TorusGeometry(1.1,0.32,8,22),br,-2.2,0,0,k); part(rbox(3.6,0.5,0.4,0.15),br,0.6,0,0,k); part(rbox(0.5,1.0,0.4,0.15),br,1.8,-0.6,0,k); part(rbox(0.5,0.7,0.4,0.15),br,1.0,-0.45,0,k); },
   x=>{ x.strokeStyle='#d6b04a'; x.lineWidth=9; x.beginPath(); x.arc(20,32,10,0,7); x.stroke(); x.beginPath(); x.moveTo(30,32); x.lineTo(56,32); x.moveTo(50,32); x.lineTo(50,42); x.moveTo(42,32); x.lineTo(42,39); x.stroke(); });
+/* nothing lies inside anything else: a spot is taken if it is under a toy, a stalk or an acorn */
+function underSolid(x,z,pad){ for(const s of SOLIDS){ if(s.tag==='wall'||s.tag==='seat') continue; const [lx,lz]=toLocal(s,x,z); if(Math.abs(lx)<s.hx+pad&&Math.abs(lz)<s.hz+pad) return true; } return false; }
+/* pebbles (a real grain of gravel is a boulder here), that settle as the sand shifts */
+{ const RK=['#b9b2a6','#a49c90','#cfc6b6','#8d8a86','#d8c3a2'].map(C);
+  for(let i=0;i<320;i++){ const x=(rnd()*2-1)*(HALF-3), z=(rnd()*2-1)*(HALF-3); if(underSolid(x,z,1.2)) continue; const s=0.18+Math.pow(rnd(),2.4)*0.9, ry=rnd()*6, sy=0.6+rnd()*0.3, col=RK[Math.floor(rnd()*5)];
+    const k=put(P.rock,x,heightAt(x,z)+s*0.25,z,s*1.15,s*sy,s,ry,col,rnd()*0.5,rnd()*0.5); let lastY=null;
+    conform.push(()=>{ const y=heightAt(x,z)+s*0.25; if(lastY!==null&&Math.abs(y-lastY)<0.01) return; lastY=y; _e.set(0,ry,0,'YXZ'); _q.setFromEuler(_e); _m.compose(_p.set(x,y,z),_q,_s.set(s*1.15,s*sy,s)); P.rock.m.setMatrixAt(k,_m); P.rock.m.instanceMatrix.needsUpdate=true; }); } }
+
 for(const t of TREASURE){ for(let j=0;j<W1;j++) for(let i=0;i<W1;i++){ const d=Math.hypot(cx(i)-t.x,cx(j)-t.z); if(d<3){ const k=j*W1+i; packed[k]=0; } } t.y=heightAt(t.x,t.z)-t.depth; t.g.position.y=t.y; }
 shadeRows(0,N); sPos.needsUpdate=sNor.needsUpdate=sCol.needsUpdate=true; conformAll();
 /* ---------- the bugs ----------
@@ -972,7 +1012,7 @@ const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&
 if(isTouch) document.body.classList.add('touch');
 const stats={dug:0,tipped:0,patted:0,flew:0,rolled:0,hops:0,found:0};
 
-addEventListener('keydown',e=>{ if(!started) return; const k=e.key.toLowerCase(); keys[e.code]=true; if(e.code==='Space'){ wantJump=true; e.preventDefault(); } if(k==='f') wantAct='pat'; if(k==='m') setMute(!muted); if(k==='t') toggleTodo(); if(e.code==='Tab'){ toggleTodo(); e.preventDefault(); } });
+addEventListener('keydown',e=>{ if(!started) return; const k=e.key.toLowerCase(); keys[e.code]=true; if(e.code==='Space'){ wantJump=true; e.preventDefault(); } if(k==='f') wantAct='pat'; if(k==='m') setMute(!muted); if(k==='n'){ ensureAudio(); setMusic(!musicOn); toast(musicOn?'Music on':'Music off'); } if(k==='t') toggleTodo(); if(e.code==='Tab'){ toggleTodo(); e.preventDefault(); } });
 addEventListener('keyup',e=>{ keys[e.code]=false; });
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; holdDig=false; });
 function look(dx,dy,s){ PL.yaw-=dx*s; PL.pitch=clamp(PL.pitch-dy*s,-1.45,1.35); }
@@ -1069,6 +1109,7 @@ function goal(k){ if(done[k]) return; done[k]=true; renderTodo(); sfx('goal'); c
   toast(GOALS.find(g=>g[0]===k)[1].replace(/^./,c=>c)+'!',n===GOALS.length?'Every last thing. Lennon\'s playpen, conquered.':n+' of '+GOALS.length+' things done'); }
 function toggleTodo(force){ const t=$('todo'), shut=force!==undefined?force:!t.classList.contains('shut'); t.classList.toggle('shut',shut); $('todoBtn').textContent=shut?'Show':'Hide'; $('todoBtn').setAttribute('aria-expanded',String(!shut)); }
 $('todoBtn').addEventListener('click',()=>toggleTodo());
+$('musicBtn').addEventListener('click',e=>{ e.stopPropagation(); ensureAudio(); setMusic(!musicOn); });
 function scan(x,z,r,f){ let best=f>0?-1e9:1e9; for(let j=Math.max(0,Math.floor(gx(z-r)));j<=Math.min(N,Math.ceil(gx(z+r)));j++) for(let i=Math.max(0,Math.floor(gx(x-r)));i<=Math.min(N,Math.ceil(gx(x+r)));i++){ const d=HT[j*W1+i]-H0[j*W1+i]; best=f>0?Math.max(best,d):Math.min(best,d); } return best; }
 function checkPile(x,z){ if(scan(x,z,3,1)>1.25) goal('pile'); }
 function checkHole(x,z){ if(scan(x,z,3,-1)<-1.3) goal('hole'); }
@@ -1109,8 +1150,33 @@ function ensureAudio(){ if(AC){ if(AC.state==='suspended') AC.resume(); return; 
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   { const src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380; const g=AC.createGain(); g.gain.value=0.035; src.connect(f); f.connect(g); g.connect(master); src.start(); wind=g; }   /* the breeze */
   { const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=148; const lfo=AC.createOscillator(); lfo.frequency.value=23; const lg=AC.createGain(); lg.gain.value=9; lfo.connect(lg); lg.connect(o.frequency);
-    const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700; const g=AC.createGain(); g.gain.value=0; o.connect(f); f.connect(g); g.connect(master); o.start(); lfo.start(); buzz=g; } }
+    const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700; const g=AC.createGain(); g.gain.value=0; o.connect(f); f.connect(g); g.connect(master); o.start(); lfo.start(); buzz=g; }
+  startMusic(); }
 function setMute(m){ muted=m; if(master) master.gain.value=m?0:0.8; toast(m?'Sound off':'Sound on'); }
+
+/* ---------- music: slow and gentle, made as it plays, never quite the same twice ----------
+   66 beats a minute in D major, round and round four chords (Dmaj7, Bm7, Gmaj7, A with a suspended fourth). Each bar has a soft pad of the
+   chord, a low warm bass note, and a few music-box notes picked from the chord and the major pentatonic, sometimes none. All of it passes
+   through a long reverb made in the page. N turns it on and off; M silences everything. */
+const CHORDS=[[50,54,57,61],[47,50,54,57],[43,47,50,54],[45,50,52,57]], PENTA=[62,64,66,69,71,74,76,78,81], BEAT=60/66;
+const mf=n=>440*Math.pow(2,(n-69)/12);
+let music=null, musicOn=true;
+function startMusic(){ if(!AC||music) return; const out=AC.createGain(); out.gain.setValueAtTime(0.0001,AC.currentTime); out.gain.exponentialRampToValueAtTime(musicOn?0.5:0.0001,AC.currentTime+5); out.connect(master);
+  const len=Math.floor(AC.sampleRate*4), ir=AC.createBuffer(2,len,AC.sampleRate); for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
+  const verb=AC.createConvolver(); verb.buffer=ir; const wet=AC.createGain(); wet.gain.value=0.55; verb.connect(wet); wet.connect(out); const dry=AC.createGain(); dry.gain.value=0.6; dry.connect(out);
+  music={out,verb,dry,next:AC.currentTime+0.3,bar:0,last:66}; setInterval(scheduleMusic,250); scheduleMusic(); }
+function setMusic(on){ musicOn=on; if(music){ const g=music.out.gain, t=AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.0001,g.value),t); g.exponentialRampToValueAtTime(on?0.5:0.0001,t+1.2); } $('musicBtn').textContent=on?'♪ On':'♪ Off'; $('musicBtn').setAttribute('aria-pressed',String(on)); }
+function voice(type,freq,t,a,hold,rel,peak,cut,send){ const o=AC.createOscillator(); o.type=type; o.frequency.value=freq; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cut; const g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+a); g.gain.setValueAtTime(peak,t+a+hold); g.gain.exponentialRampToValueAtTime(0.0001,t+a+hold+rel);
+  o.connect(f); f.connect(g); g.connect(music.dry); g.connect(music.verb); if(send===false) g.disconnect(music.verb); o.start(t); o.stop(t+a+hold+rel+0.1); return o; }
+function scheduleMusic(){ if(!music||!AC) return; const barLen=BEAT*4;
+  while(music.next<AC.currentTime+1.5){ const t=music.next, ch=CHORDS[music.bar%4];
+    ch.forEach((n,i)=>{ const o=voice('triangle',mf(n),t,1.4,barLen-1.2,2.2,0.028,900); o.detune.value=(i%2?5:-5); voice('sine',mf(n+12),t+0.2,1.6,barLen-1.6,2.4,0.012,2000); });   /* the pad */
+    voice('sine',mf(ch[0]-12),t,0.08,0.4,barLen*0.8,0.11,400,false); if(music.bar%2) voice('sine',mf(ch[0]-12),t+barLen/2,0.08,0.3,barLen*0.4,0.07,400,false);   /* the bass */
+    if(music.bar%8!==7) for(let s=0;s<8;s++){ if(Math.random()>(s%2?0.18:0.42)) continue;   /* the music box: on the beats more than between them */
+      const pool=PENTA.filter(n=>ch.some(c=>(n-c)%12===0)||Math.random()<0.35), near=pool.filter(n=>Math.abs(n-music.last)<=5), n=(near.length?near:pool)[Math.floor(Math.random()*(near.length?near:pool).length)]; music.last=n;
+      const tt=t+s*BEAT/2+(Math.random()-0.5)*0.03; voice('sine',mf(n),tt,0.005,0.02,1.8,0.075,5000); voice('sine',mf(n)*3,tt,0.003,0.01,0.5,0.012,8000); }
+    music.next+=barLen; music.bar++; } }
 function noise(dur,type,freq,q,vol,attack,f2){ if(!AC) return; const t=AC.currentTime, s=AC.createBufferSource(); s.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type=type; f.frequency.setValueAtTime(freq,t); if(f2) f.frequency.exponentialRampToValueAtTime(f2,t+dur); f.Q.value=q||1;
   const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+(attack||0.01)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(f); f.connect(g); g.connect(master); s.start(t,Math.random()); s.stop(t+dur+0.05); }
 function tone(freq,dur,type,vol,delay,f2){ if(!AC) return; const t=AC.currentTime+(delay||0), o=AC.createOscillator(); o.type=type||'sine'; o.frequency.setValueAtTime(freq,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
@@ -1141,6 +1207,13 @@ $('beginBtn').addEventListener('click',()=>{ started=true; ensureAudio(); $('int
   if(isTouch||innerWidth<560) toggleTodo(true); grab(); toast('Lennon\'s Playpen','Something glints in the sand…'); });
 renderTodo();
 
+/* the glare: bright when the sun is near the middle of the view and nothing solid is in front of it */
+const _sv=new THREE.Vector3(), glareEl=$('glare'); let glareK=0, glareN=0, sunHidden=false;
+function stepGlare(){ _sv.copy(camera.position).addScaledVector(SUN_DIR,100).project(camera); const fw=_v2.set(0,0,-1).applyQuaternion(camera.quaternion), a=fw.dot(SUN_DIR);
+  if(++glareN%8===0){ let hid=rayHitsSolid(camera.position,SUN_DIR,120)<120; for(let t=1;t<120&&!hid;t+=2){ const x=camera.position.x+SUN_DIR.x*t, z=camera.position.z+SUN_DIR.z*t; if(Math.abs(x)<HALF&&Math.abs(z)<HALF&&camera.position.y+SUN_DIR.y*t<heightAt(x,z)) hid=true; } sunHidden=hid; }
+  glareK=damp(glareK,a>0.55&&_sv.z<1&&!sunHidden?smooth(0.55,0.97,a):0,5,1/60);
+  glareEl.style.opacity=(glareK*0.9).toFixed(3); glareEl.style.setProperty('--gx',((_sv.x*0.5+0.5)*100).toFixed(1)+'%'); glareEl.style.setProperty('--gy',((-_sv.y*0.5+0.5)*100).toFixed(1)+'%'); }
+
 /* ---------- loop ---------- */
 let last=performance.now(), time=0;
 function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=now; time+=dt;
@@ -1148,12 +1221,13 @@ function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=
   camera.updateMatrixWorld();
   stepShovel(dt,time); stepBugs(dt,time,{x:PL.x,z:PL.z,y:PL.y,speed:PL.speed},started&&lastDig&&time-lastDig.t<0.3?lastDig:null);
   stepTreasure(dt,time); stepParticles(dt); flushSand(); stepHud(dt); stepAudio(dt);
-  const fx=camera.position.x, fz=camera.position.z; sun.position.set(fx+SUN_DIR.x*220,SUN_DIR.y*220,fz+SUN_DIR.z*220); sun.target.position.set(fx,0,fz);
+  const fx=camera.position.x, fz=camera.position.z; sun.position.set(fx+SUN_DIR.x*260,SUN_DIR.y*260,fz+SUN_DIR.z*260); sun.target.position.set(fx,0,fz);
+  sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR,3600); stepGlare();
   renderer.clear(); renderer.render(scene,camera);
   if(started){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
   window.__frames=(window.__frames||0)+1; requestAnimationFrame(frame); }
 poolsDone(); resize();
-window.playpen={scene,renderer,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>$('beginBtn').click(),goal,look};   /* for testing */
+window.playpen={ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>$('beginBtn').click(),goal,look};   /* for testing */
 { const b=$('beginBtn'); b.disabled=false; b.textContent='Grab the shovel'; }
 requestAnimationFrame(frame);
 })();

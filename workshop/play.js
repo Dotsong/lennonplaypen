@@ -76,7 +76,7 @@ const isTouch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&
 if(isTouch) document.body.classList.add('touch');
 const stats={dug:0,tipped:0,patted:0,flew:0,rolled:0,hops:0,found:0};
 
-addEventListener('keydown',e=>{ if(!started) return; const k=e.key.toLowerCase(); keys[e.code]=true; if(e.code==='Space'){ wantJump=true; e.preventDefault(); } if(k==='f') wantAct='pat'; if(k==='m') setMute(!muted); if(k==='t') toggleTodo(); if(e.code==='Tab'){ toggleTodo(); e.preventDefault(); } });
+addEventListener('keydown',e=>{ if(!started) return; const k=e.key.toLowerCase(); keys[e.code]=true; if(e.code==='Space'){ wantJump=true; e.preventDefault(); } if(k==='f') wantAct='pat'; if(k==='m') setMute(!muted); if(k==='n'){ ensureAudio(); setMusic(!musicOn); toast(musicOn?'Music on':'Music off'); } if(k==='t') toggleTodo(); if(e.code==='Tab'){ toggleTodo(); e.preventDefault(); } });
 addEventListener('keyup',e=>{ keys[e.code]=false; });
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; holdDig=false; });
 function look(dx,dy,s){ PL.yaw-=dx*s; PL.pitch=clamp(PL.pitch-dy*s,-1.45,1.35); }
@@ -173,6 +173,7 @@ function goal(k){ if(done[k]) return; done[k]=true; renderTodo(); sfx('goal'); c
   toast(GOALS.find(g=>g[0]===k)[1].replace(/^./,c=>c)+'!',n===GOALS.length?'Every last thing. Lennon\'s playpen, conquered.':n+' of '+GOALS.length+' things done'); }
 function toggleTodo(force){ const t=$('todo'), shut=force!==undefined?force:!t.classList.contains('shut'); t.classList.toggle('shut',shut); $('todoBtn').textContent=shut?'Show':'Hide'; $('todoBtn').setAttribute('aria-expanded',String(!shut)); }
 $('todoBtn').addEventListener('click',()=>toggleTodo());
+$('musicBtn').addEventListener('click',e=>{ e.stopPropagation(); ensureAudio(); setMusic(!musicOn); });
 function scan(x,z,r,f){ let best=f>0?-1e9:1e9; for(let j=Math.max(0,Math.floor(gx(z-r)));j<=Math.min(N,Math.ceil(gx(z+r)));j++) for(let i=Math.max(0,Math.floor(gx(x-r)));i<=Math.min(N,Math.ceil(gx(x+r)));i++){ const d=HT[j*W1+i]-H0[j*W1+i]; best=f>0?Math.max(best,d):Math.min(best,d); } return best; }
 function checkPile(x,z){ if(scan(x,z,3,1)>1.25) goal('pile'); }
 function checkHole(x,z){ if(scan(x,z,3,-1)<-1.3) goal('hole'); }
@@ -213,8 +214,33 @@ function ensureAudio(){ if(AC){ if(AC.state==='suspended') AC.resume(); return; 
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   { const src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=380; const g=AC.createGain(); g.gain.value=0.035; src.connect(f); f.connect(g); g.connect(master); src.start(); wind=g; }   /* the breeze */
   { const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=148; const lfo=AC.createOscillator(); lfo.frequency.value=23; const lg=AC.createGain(); lg.gain.value=9; lfo.connect(lg); lg.connect(o.frequency);
-    const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700; const g=AC.createGain(); g.gain.value=0; o.connect(f); f.connect(g); g.connect(master); o.start(); lfo.start(); buzz=g; } }
+    const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700; const g=AC.createGain(); g.gain.value=0; o.connect(f); f.connect(g); g.connect(master); o.start(); lfo.start(); buzz=g; }
+  startMusic(); }
 function setMute(m){ muted=m; if(master) master.gain.value=m?0:0.8; toast(m?'Sound off':'Sound on'); }
+
+/* ---------- music: slow and gentle, made as it plays, never quite the same twice ----------
+   66 beats a minute in D major, round and round four chords (Dmaj7, Bm7, Gmaj7, A with a suspended fourth). Each bar has a soft pad of the
+   chord, a low warm bass note, and a few music-box notes picked from the chord and the major pentatonic, sometimes none. All of it passes
+   through a long reverb made in the page. N turns it on and off; M silences everything. */
+const CHORDS=[[50,54,57,61],[47,50,54,57],[43,47,50,54],[45,50,52,57]], PENTA=[62,64,66,69,71,74,76,78,81], BEAT=60/66;
+const mf=n=>440*Math.pow(2,(n-69)/12);
+let music=null, musicOn=true;
+function startMusic(){ if(!AC||music) return; const out=AC.createGain(); out.gain.setValueAtTime(0.0001,AC.currentTime); out.gain.exponentialRampToValueAtTime(musicOn?0.5:0.0001,AC.currentTime+5); out.connect(master);
+  const len=Math.floor(AC.sampleRate*4), ir=AC.createBuffer(2,len,AC.sampleRate); for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
+  const verb=AC.createConvolver(); verb.buffer=ir; const wet=AC.createGain(); wet.gain.value=0.55; verb.connect(wet); wet.connect(out); const dry=AC.createGain(); dry.gain.value=0.6; dry.connect(out);
+  music={out,verb,dry,next:AC.currentTime+0.3,bar:0,last:66}; setInterval(scheduleMusic,250); scheduleMusic(); }
+function setMusic(on){ musicOn=on; if(music){ const g=music.out.gain, t=AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.0001,g.value),t); g.exponentialRampToValueAtTime(on?0.5:0.0001,t+1.2); } $('musicBtn').textContent=on?'♪ On':'♪ Off'; $('musicBtn').setAttribute('aria-pressed',String(on)); }
+function voice(type,freq,t,a,hold,rel,peak,cut,send){ const o=AC.createOscillator(); o.type=type; o.frequency.value=freq; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cut; const g=AC.createGain();
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+a); g.gain.setValueAtTime(peak,t+a+hold); g.gain.exponentialRampToValueAtTime(0.0001,t+a+hold+rel);
+  o.connect(f); f.connect(g); g.connect(music.dry); g.connect(music.verb); if(send===false) g.disconnect(music.verb); o.start(t); o.stop(t+a+hold+rel+0.1); return o; }
+function scheduleMusic(){ if(!music||!AC) return; const barLen=BEAT*4;
+  while(music.next<AC.currentTime+1.5){ const t=music.next, ch=CHORDS[music.bar%4];
+    ch.forEach((n,i)=>{ const o=voice('triangle',mf(n),t,1.4,barLen-1.2,2.2,0.028,900); o.detune.value=(i%2?5:-5); voice('sine',mf(n+12),t+0.2,1.6,barLen-1.6,2.4,0.012,2000); });   /* the pad */
+    voice('sine',mf(ch[0]-12),t,0.08,0.4,barLen*0.8,0.11,400,false); if(music.bar%2) voice('sine',mf(ch[0]-12),t+barLen/2,0.08,0.3,barLen*0.4,0.07,400,false);   /* the bass */
+    if(music.bar%8!==7) for(let s=0;s<8;s++){ if(Math.random()>(s%2?0.18:0.42)) continue;   /* the music box: on the beats more than between them */
+      const pool=PENTA.filter(n=>ch.some(c=>(n-c)%12===0)||Math.random()<0.35), near=pool.filter(n=>Math.abs(n-music.last)<=5), n=(near.length?near:pool)[Math.floor(Math.random()*(near.length?near:pool).length)]; music.last=n;
+      const tt=t+s*BEAT/2+(Math.random()-0.5)*0.03; voice('sine',mf(n),tt,0.005,0.02,1.8,0.075,5000); voice('sine',mf(n)*3,tt,0.003,0.01,0.5,0.012,8000); }
+    music.next+=barLen; music.bar++; } }
 function noise(dur,type,freq,q,vol,attack,f2){ if(!AC) return; const t=AC.currentTime, s=AC.createBufferSource(); s.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type=type; f.frequency.setValueAtTime(freq,t); if(f2) f.frequency.exponentialRampToValueAtTime(f2,t+dur); f.Q.value=q||1;
   const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+(attack||0.01)); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); s.connect(f); f.connect(g); g.connect(master); s.start(t,Math.random()); s.stop(t+dur+0.05); }
 function tone(freq,dur,type,vol,delay,f2){ if(!AC) return; const t=AC.currentTime+(delay||0), o=AC.createOscillator(); o.type=type||'sine'; o.frequency.setValueAtTime(freq,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
@@ -245,6 +271,13 @@ $('beginBtn').addEventListener('click',()=>{ started=true; ensureAudio(); $('int
   if(isTouch||innerWidth<560) toggleTodo(true); grab(); toast('Lennon\'s Playpen','Something glints in the sand…'); });
 renderTodo();
 
+/* the glare: bright when the sun is near the middle of the view and nothing solid is in front of it */
+const _sv=new THREE.Vector3(), glareEl=$('glare'); let glareK=0, glareN=0, sunHidden=false;
+function stepGlare(){ _sv.copy(camera.position).addScaledVector(SUN_DIR,100).project(camera); const fw=_v2.set(0,0,-1).applyQuaternion(camera.quaternion), a=fw.dot(SUN_DIR);
+  if(++glareN%8===0){ let hid=rayHitsSolid(camera.position,SUN_DIR,120)<120; for(let t=1;t<120&&!hid;t+=2){ const x=camera.position.x+SUN_DIR.x*t, z=camera.position.z+SUN_DIR.z*t; if(Math.abs(x)<HALF&&Math.abs(z)<HALF&&camera.position.y+SUN_DIR.y*t<heightAt(x,z)) hid=true; } sunHidden=hid; }
+  glareK=damp(glareK,a>0.55&&_sv.z<1&&!sunHidden?smooth(0.55,0.97,a):0,5,1/60);
+  glareEl.style.opacity=(glareK*0.9).toFixed(3); glareEl.style.setProperty('--gx',((_sv.x*0.5+0.5)*100).toFixed(1)+'%'); glareEl.style.setProperty('--gy',((-_sv.y*0.5+0.5)*100).toFixed(1)+'%'); }
+
 /* ---------- loop ---------- */
 let last=performance.now(), time=0;
 function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=now; time+=dt;
@@ -252,11 +285,12 @@ function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=
   camera.updateMatrixWorld();
   stepShovel(dt,time); stepBugs(dt,time,{x:PL.x,z:PL.z,y:PL.y,speed:PL.speed},started&&lastDig&&time-lastDig.t<0.3?lastDig:null);
   stepTreasure(dt,time); stepParticles(dt); flushSand(); stepHud(dt); stepAudio(dt);
-  const fx=camera.position.x, fz=camera.position.z; sun.position.set(fx+SUN_DIR.x*220,SUN_DIR.y*220,fz+SUN_DIR.z*220); sun.target.position.set(fx,0,fz);
+  const fx=camera.position.x, fz=camera.position.z; sun.position.set(fx+SUN_DIR.x*260,SUN_DIR.y*260,fz+SUN_DIR.z*260); sun.target.position.set(fx,0,fz);
+  sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR,3600); stepGlare();
   renderer.clear(); renderer.render(scene,camera);
   if(started){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
   window.__frames=(window.__frames||0)+1; requestAnimationFrame(frame); }
 poolsDone(); resize();
-window.playpen={scene,renderer,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>$('beginBtn').click(),goal,look};   /* for testing */
+window.playpen={ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>$('beginBtn').click(),goal,look};   /* for testing */
 { const b=$('beginBtn'); b.disabled=false; b.textContent='Grab the shovel'; }
 requestAnimationFrame(frame);
