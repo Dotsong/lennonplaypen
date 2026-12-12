@@ -1,7 +1,7 @@
 /* ---------- Lennon's hands, and the red shovel ----------
    Drawn in a little scene of their own over the world (vmScene), so the shovel never pokes into the sand. Same light, same ink. Lennon's
    colors are here in one place. */
-const LENNON={ skin:'#f0c3a0', skinDeep:'#d9a07c', sleeve:'#3d6fb6', stripe:'#f4ede4', shovel:'#e2412f', shovelDeep:'#b8301f' };
+const LENNON={ skin:KID.skin, shovel:'#e2412f', shovelDeep:'#b8301f' };   /* (his skin and shirt are the model's: KID and shirtTex in lennon.js) */
 const vmScene=new THREE.Scene(), vmCam=new THREE.PerspectiveCamera(58,1,0.01,10);
 vmScene.add(new THREE.HemisphereLight(0xfff4d6,0x9a8a5e,0.72)); { const d=new THREE.DirectionalLight(0xfff0cf,0.92); d.position.set(-0.5,1,0.6); vmScene.add(d); }
 const shovelRoot=new THREE.Group(); vmScene.add(shovelRoot);
@@ -22,8 +22,8 @@ const LOAD=new THREE.Group();
   shovel.add(LOAD); LOAD.visible=false; }
 /* hands: a mitten of a palm round the shaft and a thumb over it, like Michelle's; arms run back out of the picture */
 const HANDS=[], ARMS=[];
-{ const skin=toon({color:LENNON.skin}), sleeveTex=celTex(64,64,(x,W,H)=>{ x.fillStyle=LENNON.sleeve; x.fillRect(0,0,W,H); x.fillStyle=LENNON.stripe; for(let k=0;k<4;k++) x.fillRect(0,4+k*16,W,6); });
-  const sleeve=toon({map:sleeveTex});
+{ const skin=toon({color:LENNON.skin});
+  const sleeve=toon({map:shirtTex});   /* the short sleeve of his tropical shirt */
   [[0,0.16,1],[0,0.6,-1]].forEach(([x,y,s])=>{ const h=new THREE.Group(); h.position.set(x,y,0); shovel.add(h);
     const palm=part(new THREE.SphereGeometry(0.045,14,10),skin,s*0.006,0,0.004,h); palm.scale.set(1.25,1.05,1.0);
     part(new THREE.SphereGeometry(0.016,8,6),skin,s*-0.02,0.02,0.035,h);
@@ -321,7 +321,7 @@ let phys=PHYS.garden;
    the garden's place, and the garden is thrown away. */
 let active=gScene;
 const warmRT=new THREE.WebGLRenderTarget(64,64), warmCam=new THREE.PerspectiveCamera(110,1,0.5,900);
-function loadStep(){ const k=WAYIN.load; if(k===0) renderer.compile(scene,camera);
+function loadStep(){ const k=WAYIN.load; if(k===0) renderer.compile(scene,camera); else if(k===5) drawAllMirrors(camera,scene);
   else if(k<=4){ warmCam.position.set(0,26,0); warmCam.rotation.set(-0.35,(k-1)*Math.PI/2,0,'YXZ'); warmCam.updateMatrixWorld(); renderer.setRenderTarget(warmRT); renderer.render(scene,warmCam); renderer.setRenderTarget(null); }
   WAYIN.load++; }
 /* throw a world (or part of one) away: everything in it that the sandbox does not also use */
@@ -331,7 +331,7 @@ function swapWorlds(){ active=scene; scene.add(points); const g=gScene; setTimeo
 function dropStair(){ for(let i=SOLIDS.length-1;i>=0;i--) if(SOLIDS[i].tag==='stair') SOLIDS.splice(i,1);   /* its solids go too */
   for(const l of STUB.userData.lights){ const w=new THREE.Vector3(); l.getWorldPosition(w); l.intensity=0; scene.add(l); l.position.copy(w); }   /* (the lamps stay, dark, so no shader has to be remade) */
   const keep=keepSet(scene,STUB); keep.add(INK_MAT); throwAway(STUB,keep); }
-function loadAll(){ if(WAYIN.load<0) WAYIN.load=0; while(WAYIN.load<=4) loadStep(); }
+function loadAll(){ if(WAYIN.load<0) WAYIN.load=0; while(WAYIN.load<=5) loadStep(); }
 function stepWayIn(dt){ const W=WAYIN;
   if(W.zone==='garden'||W.zone==='stair'){
     /* the front door: opens as he comes up to it, shuts behind him once he is well inside */
@@ -340,7 +340,7 @@ function stepWayIn(dt){ const W=WAYIN;
     const want=W.opened&&!W.shut?-1.95:0, was=W.front; W.front=damp(W.front,want,W.shut?5:3,dt); if(W.shut&&was<-0.08&&W.front>=-0.08) sfx('thump',0.8);
     DOOR.pivot.rotation.y=W.front; DOOR.frontSolid.off=W.front<-0.5;
     /* in the stairwell, with the door shut: load the sandbox a step a frame, then swap it in */
-    if(active===gScene&&W.shut&&W.front>-0.03){ if(W.load<0) W.load=0; if(W.load<=4) loadStep(); else if(PL.z<S_.Zd-3) { swapWorlds(); phys=PHYS.box; } }
+    if(active===gScene&&W.shut&&W.front>-0.03){ if(W.load<0) W.load=0; if(W.load<=5) loadStep(); else if(PL.z<S_.Zd-3) { swapWorlds(); phys=PHYS.box; } }
     if(active===gScene&&PL.z<S_.Zw+4){ loadAll(); swapWorlds(); phys=PHYS.box; }   /* (if he runs up faster than it loads) */
     /* the top door: opens as he reaches it, once the sandbox is there behind it */
     if(active===scene&&!W.topOpen&&Math.hypot(PL.x,PL.z-(S_.Zw+1.2))<3.2&&PL.y>S_.top-3){ W.topOpen=true; sfx('creak'); }
@@ -374,10 +374,11 @@ function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=
   const fx=camera.position.x, fz=camera.position.z; sun.position.set(fx+SUN_DIR.x*260,SUN_DIR.y*260,fz+SUN_DIR.z*260); sun.target.position.set(fx,0,fz);
   sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR,3600); stepGlare();
   if(active===gScene){ gSun.position.copy(sun.position); gSun.target.position.copy(sun.target.position); gSunDisc.position.copy(sunDisc.position); stepLight(time,camera.position); }
+  poseLennon(PL,time,active); if(active===scene) stepMirrors(camera,scene,time,window.__frames||0);
   renderer.clear(); renderer.render(active,camera);
   if(started){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
   window.__frames=(window.__frames||0)+1; requestAnimationFrame(frame); }
 poolsDone(); resize();
-window.playpen={WAYIN,play,GSOLIDS,pushOut,groundAt,stepPlayer,phys:()=>phys,active:()=>active===scene?'sandbox':'garden',gScene,STUB,ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>play(),goal,look};   /* for testing */
+window.playpen={skipIn:()=>{ PL.x=0; PL.z=60; PL.y=heightAt(0,60); loadAll(); swapWorlds(); phys=PHYS.box; WAYIN.zone="box"; WAYIN.shut=WAYIN.opened=true; landed(); },KIDS,MIRRORS,SHINY,PUDDLE,drawAllMirrors,WAYIN,play,GSOLIDS,pushOut,groundAt,stepPlayer,phys:()=>phys,active:()=>active===scene?'sandbox':'garden',gScene,STUB,ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>play(),goal,look};   /* for testing */
 { const b=$('beginBtn'); b.disabled=false; b.textContent='Play'; }
 requestAnimationFrame(frame);

@@ -123,6 +123,7 @@ sunDisc.scale.setScalar(560); sunDisc.renderOrder=-1; scene.add(sunDisc);
    until it can (REPOSE), except sand that has been patted firm (packed), which stays where it is put. */
 const CELL=0.5, N=HALF*2/CELL, W1=N+1, FLOOR=-4.2, REPOSE=1.05;
 const HT=new Float32Array(W1*W1), H0=new Float32Array(W1*W1), packed=new Uint8Array(W1*W1);
+const WET=new Float32Array(W1*W1);   /* sand soaked by the puddle, darker */
 const gx=x=>(x+HALF)/CELL, cx=i=>-HALF+i*CELL;
 function heightAt(x,z){ const fx=clamp(gx(x),0,N-1e-4), fz=clamp(gx(z),0,N-1e-4), i=Math.floor(fx), j=Math.floor(fz), tx=fx-i, tz=fz-j, k=j*W1+i;
   return lerp(lerp(HT[k],HT[k+1],tx),lerp(HT[k+W1],HT[k+W1+1],tx),tz); }
@@ -162,6 +163,7 @@ function shadeRows(j0,j1){ for(let j=j0;j<=j1;j++) for(let i=0;i<W1;i++){ const 
     if(d<-0.05){ _c.copy(SAND).lerp(SAND_WET,smooth(0.03,0.7,-d)); if(h<-1.6) _c.lerp(SAND_DEEP,smooth(-1.6,FLOOR,h)); }   /* deeper is damper */
     else if(d>0.05&&!packed[k]) _c.copy(SAND).lerp(SAND_LOOSE,smooth(0.05,0.6,d)); else _c.copy(SAND);
     if(packed[k]&&d>-0.05) _c.multiplyScalar(0.93);
+    if(WET[k]>0) _c.lerp(SAND_WET,WET[k]*0.85);
     sCol.setXYZ(k,_c.r*v,_c.g*v,_c.b*v); } }
 shadeRows(0,N);
 const sand=new THREE.Mesh(sandGeo,toon({map:sandTex,vertexColors:true})); sand.receiveShadow=true; sand.castShadow=true; sand.frustumCulled=false; scene.add(sand);

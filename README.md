@@ -57,6 +57,14 @@ The sandbox is 180 across in squares of half a unit (`CELL`), and the shovel cha
   - A big shiny **ground beetle**, **inchworms** measuring the sand, a **grasshopper** that springs away in long hops, **bumblebees** going from flower to flower (you can hear them when they're close), and **butterflies** high overhead. Dandelion seeds drift across.
 - **Eight lost things** are buried in the sand: a blue marble, a bottle cap, a penny, a toy dinosaur, a pink button, a seashell, an orange crayon and a little brass key. A glint on the sand shows roughly where each one is. Dig until it shows and it pops up to be kept; Lennon's card keeps count.
 
+## Lennon, and things that reflect him
+
+The game is seen through Lennon's eyes, but he has a body (`workshop/lennon.js`). It's a cel-shaded toddler with strawberry-blond hair in a soft bowl cut, blue-grey eyes, rosy cheeks and a big open grin. He wears a cream short-sleeved shirt in a bright tropical print, navy shorts, white socks and red sneakers, and carries the red shovel. His colors are in `KID` and the shirt print is `shirtTex`; the first-person hands use both.
+- The main camera never draws him: he is on layer 1, which only reflections see. An invisible stand-in on layer 0 casts his shadow, because the sun's shadow is drawn only from what the main camera can see. Both are posed each frame from the player (`poseLennon`): walking, jumping, digging.
+- **The puddle** lies in a hollow in the sand by the castle, with wet, dark sand round it. It is a flat mirror: the world, Lennon included, is drawn again from the camera's reflection in the water, flattened into a few cel steps and rippled, with the odd hard sparkle. A pink **pocket mirror** lies open in the sand, face up to the sky, and works the same way.
+- **Shiny things** wrap themselves in a picture of the world drawn six ways from their middle: a steel ball bearing, a red Christmas bauble, and a silver teaspoon lying bowl up.
+- Only mirrors near and in view are redrawn, one a frame, and one shiny thing every other frame, at modest sizes (`stepMirrors`). All of them are drawn once while the sandbox loads on the stairs.
+
 ## Light and music
 
 - **The sun** stands about 38 degrees up in the afternoon sky (`SUN_DIR`), and the light really comes from it: shadows fall away from it, the sky brightens toward it in hard steps, the light is warm, the open sky fills the shade with cool blue, and the sand throws warm light back up. Look toward it and it glares, unless something solid is in front of it.
