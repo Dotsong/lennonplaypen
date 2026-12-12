@@ -10,7 +10,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     const inside = (x, z, pad, skip) => S.filter(s => s.tag !== skip && s.tag !== 'wall' && s.tag !== 'seat').filter(s => { const dx = x - s.x, dz = z - s.z, lx = dx * s.c - dz * s.s, lz = dx * s.s + dz * s.c; return Math.abs(lx) < s.hx + pad && Math.abs(lz) < s.hz + pad; }).map(s => s.tag || '(untagged)');
     const corners = s => [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([a, c]) => { const lx = a * s.hx * 0.95, lz = c * s.hz * 0.95; return [s.x + lx * s.c + lz * s.s, s.z - lx * s.s + lz * s.c]; });
     const seen = new Set();
-    for (const s of S) { if (!s.tag || s.tag === 'wall' || s.tag === 'seat') continue; for (const [x, z] of corners(s)) for (const t of inside(x, z, 0, s.tag)) { if (s.tag === 'stick' && t === 'truck' || s.tag === 'truck' && t === 'stick') continue; const k = [s.tag, t].sort().join(' / '); if (!seen.has(k)) { seen.add(k); out.push('toy overlap: ' + k); } } }
+    for (const s of S) { if (!s.tag || s.tag === 'wall' || s.tag === 'seat') continue; for (const [x, z] of corners(s)) for (const t of inside(x, z, 0, s.tag)) { if (s.tag === 'stick' && t === 'truck' || s.tag === 'truck' && t === 'stick') continue; if ([s.tag, t].sort().join() === 'gap,stair') continue;   /* the stairwell meets the gap in the board by design */ const k = [s.tag, t].sort().join(' / '); if (!seen.has(k)) { seen.add(k); out.push('toy overlap: ' + k); } } }
     const m = new THREE.Matrix4(), v = new THREE.Vector3(); let peb = 0;
     for (let i = 0; i < g.P.rock.n; i++) { g.P.rock.m.getMatrixAt(i, m); v.setFromMatrixPosition(m); if (inside(v.x, v.z, 0.3).length) peb++; }
     if (peb) out.push(peb + ' pebbles inside toys');

@@ -197,23 +197,24 @@ function conformAll(){ for(const c of conform) c(); }
    can slope (a ramp): its top runs from t0 at one end to t1 at the other along its own x. Lennon stands on any top he can step up to, and is
    pushed out of any box he walks into below its top. */
 const SOLIDS=[]; let curTag='', underfoot='';
-function solid(x,z,yaw,hx,hz,y0,t0,t1,thick){ const s={x,z,c:Math.cos(yaw),s:Math.sin(yaw),hx,hz,y0,t0,t1:t1===undefined?t0:t1,thick:thick||0,tag:curTag}; SOLIDS.push(s); return s; }
+function solid(x,z,yaw,hx,hz,y0,t0,t1,thick,list){ const s={x,z,c:Math.cos(yaw),s:Math.sin(yaw),hx,hz,y0,t0,t1:t1===undefined?t0:t1,thick:thick||0,tag:curTag,off:false}; (list||SOLIDS).push(s); return s; }
 /* the same box, given from a group's frame: pos [x,z] and yaw are in the group's frame */
-function solidIn(g,lx,lz,lyaw,hx,hz,y0,t0,t1,thick){ const c=Math.cos(g.rotation.y), s=Math.sin(g.rotation.y);
-  return solid(g.position.x+lx*c+lz*s,g.position.z-lx*s+lz*c,g.rotation.y+lyaw,hx,hz,g.position.y+y0,g.position.y+t0,t1===undefined?undefined:g.position.y+t1,thick); }
+function solidIn(g,lx,lz,lyaw,hx,hz,y0,t0,t1,thick,list){ const c=Math.cos(g.rotation.y), s=Math.sin(g.rotation.y);
+  return solid(g.position.x+lx*c+lz*s,g.position.z-lx*s+lz*c,g.rotation.y+lyaw,hx,hz,g.position.y+y0,g.position.y+t0,t1===undefined?undefined:g.position.y+t1,thick,list); }
 const toLocal=(s,x,z)=>{ const dx=x-s.x, dz=z-s.z; return [dx*s.c-dz*s.s, dx*s.s+dz*s.c]; };
 const topOf=(s,lx)=>s.t0+(s.t1-s.t0)*clamp((lx+s.hx)/(2*s.hx),0,1);
 const botOf=(s,lx)=>s.thick?topOf(s,lx)-s.thick:s.y0;
 /* the highest top under (x,z) that someone with feet at y could stand on */
-function groundAt(x,z,y,step){ let g=heightAt(x,z); underfoot=''; for(const s of SOLIDS){ const [lx,lz]=toLocal(s,x,z); if(Math.abs(lx)<=s.hx&&Math.abs(lz)<=s.hz){ const t=topOf(s,lx); if(t<=y+step&&t>g){ g=t; underfoot=s.tag; } } } return g; }
+/* (list and base say which world: the sandbox's solids over its sand by default, or the garden's over its flat lawn) */
+function groundAt(x,z,y,step,list,base){ let g=(base||heightAt)(x,z); underfoot=''; for(const s of list||SOLIDS){ if(s.off) continue; const [lx,lz]=toLocal(s,x,z); if(Math.abs(lx)<=s.hx&&Math.abs(lz)<=s.hz){ const t=topOf(s,lx); if(t<=y+step&&t>g){ g=t; underfoot=s.tag; } } } return g; }
 /* push a round body of radius r, from feet y to head y+h, out of every box it is inside */
-function pushOut(o,r,h,step){ let hit=false; for(const s of SOLIDS){ const [lx,lz]=toLocal(s,o.x,o.z); if(Math.abs(lx)>s.hx+r||Math.abs(lz)>s.hz+r) continue;
-    const t=topOf(s,clamp(lx,-s.hx,s.hx)), b=botOf(s,clamp(lx,-s.hx,s.hx)); if(o.y+h<=b||o.y>=t-step) continue;
+function pushOut(o,r,h,step,list){ let hit=false; for(const s of list||SOLIDS){ if(s.off) continue; const [lx,lz]=toLocal(s,o.x,o.z); if(Math.abs(lx)>s.hx+r||Math.abs(lz)>s.hz+r) continue;
+    const t=topOf(s,clamp(lx,-s.hx,s.hx)), b=botOf(s,clamp(lx,-s.hx,s.hx)); if(o.y+h<=b||o.y>=t-step-0.06) continue;   /* (a hair of give, for feet a frame's fall below the ground) */
     const ex=s.hx+r-Math.abs(lx), ez=s.hz+r-Math.abs(lz); let nx=lx, nz=lz; if(ex<ez) nx=Math.sign(lx||1)*(s.hx+r); else nz=Math.sign(lz||1)*(s.hz+r);
     const ddx=nx-lx, ddz=nz-lz; o.x+=ddx*s.c+ddz*s.s; o.z+=-ddx*s.s+ddz*s.c; hit=true; }
   return hit; }
 /* does a ray hit a solid before distance d? (for aiming the shovel, so it never digs through a truck) */
-function rayHitsSolid(o,dir,d){ for(const s of SOLIDS){ for(let t=0.2;t<d;t+=0.25){ const x=o.x+dir.x*t, y=o.y+dir.y*t, z=o.z+dir.z*t, [lx,lz]=toLocal(s,x,z);
+function rayHitsSolid(o,dir,d,list){ for(const s of list||SOLIDS){ if(s.off) continue; for(let t=0.2;t<d;t+=0.25){ const x=o.x+dir.x*t, y=o.y+dir.y*t, z=o.z+dir.z*t, [lx,lz]=toLocal(s,x,z);
       if(Math.abs(lx)<=s.hx&&Math.abs(lz)<=s.hz&&y<=topOf(s,lx)&&y>=botOf(s,lx)) return t; } } return Infinity; }
 
 /* ---------- the sandbox: four pine boards, rising out of the lawn ---------- */
@@ -221,7 +222,7 @@ function rayHitsSolid(o,dir,d){ for(const s of SOLIDS){ for(let t=0.2;t<d;t+=0.2
   curTag='wall'; [[0,-1],[0,1],[-1,0],[1,0]].forEach(([sx,sz],i)=>{ const along=HALF*2+WALL_T*2, w=sx?WALL_T:along, d=sz?WALL_T:along;
     if(sz===1){ const A=HALF+WALL_T, nh=STAIR.half;   /* the north board, with the gap cut in its top */
       for(const [x0,x1,y1] of [[-A,-nh,WALL_TOP],[nh,A,WALL_TOP],[-nh,nh,STAIR.top]]){ const bw=x1-x0, bh=y1-LAWN, g=new THREE.BoxGeometry(bw,bh,WALL_T), uv=g.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)*(bw/40),uv.getY(k)*(bh/40));
-        part(g,[endWood,endWood,wood,wood,wood,wood],(x0+x1)/2,LAWN+bh/2,HALF+WALL_T/2,scene); solid((x0+x1)/2,HALF+WALL_T/2,0,bw/2,WALL_T/2,LAWN,y1); }
+        part(g,[endWood,endWood,wood,wood,wood,wood],(x0+x1)/2,LAWN+bh/2,HALF+WALL_T/2,scene); curTag=y1<WALL_TOP?'gap':'wall'; solid((x0+x1)/2,HALF+WALL_T/2,0,bw/2,WALL_T/2,LAWN,y1); curTag='wall'; }
       return; }
     const g=new THREE.BoxGeometry(w,Hh,d);
     const uv=g.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)*(Math.max(w,d)/40),uv.getY(k)*(Hh/40));

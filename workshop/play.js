@@ -120,14 +120,15 @@ function stepPlayer(dt){ const fwd=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||key
   const wx=l>0?(sx*fwd+rx*str)/l*sp:0, wz=l>0?(sz*fwd+rz*str)/l*sp:0, acc=PL.ground?14:3;
   PL.vx=damp(PL.vx,wx,acc,dt); PL.vz=damp(PL.vz,wz,acc,dt); PL.speed=Math.hypot(PL.vx,PL.vz);
   /* going up sand steeper than he can walk is slow going */
-  const [gx_,gz_]=slopeAt(PL.x,PL.z), upHill=(PL.vx*gx_+PL.vz*gz_)/(PL.speed||1); const slow=PL.ground&&upHill>0.75?0.55:1;
+  const inBox=Math.abs(PL.x)<HALF&&Math.abs(PL.z)<HALF&&active===scene, [gx_,gz_]=inBox?slopeAt(PL.x,PL.z):[0,0], upHill=(PL.vx*gx_+PL.vz*gz_)/(PL.speed||1); const slow=PL.ground&&upHill>0.75?0.55:1;
   PL.x+=PL.vx*dt*slow; PL.z+=PL.vz*dt*slow;
   if(wantJump&&PL.ground){ PL.vy=JUMP; PL.ground=false; sfx('jump',0.4); } wantJump=false;
-  PL.vy-=GRAV*dt; PL.y+=PL.vy*dt;
-  pushOut(PL,BODY_R,BODY_H,STEP);
-  for(const B of BODIES){ if(!B.r) continue; const dx=PL.x-B.x, dz=PL.z-B.z, d=Math.hypot(dx,dz), need=B.r+BODY_R; if(d<need&&PL.y<B.y+B.h&&PL.y+BODY_H>B.y){ PL.x+=dx/(d||1)*(need-d); PL.z+=dz/(d||1)*(need-d); } }
-  const lim=PL.y>WALL_TOP-0.3?HALF+WALL_T-0.4:HALF-BODY_R; PL.x=clamp(PL.x,-lim,lim); PL.z=clamp(PL.z,-lim,lim);
-  const g=groundAt(PL.x,PL.z,PL.y,STEP), wasGround=PL.ground;
+  const feet=PL.y; PL.vy-=GRAV*dt; PL.y+=PL.vy*dt;
+  { const fall=PL.y; if(PL.ground) PL.y=Math.max(PL.y,feet); pushOut(PL,BODY_R,BODY_H,STEP,phys.list); PL.y=fall; }   /* (walls are judged from where his feet stood, not a frame's fall below) */
+  if(active===scene) for(const B of BODIES){ if(!B.r) continue; const dx=PL.x-B.x, dz=PL.z-B.z, d=Math.hypot(dx,dz), need=B.r+BODY_R; if(d<need&&PL.y<B.y+B.h&&PL.y+BODY_H>B.y){ PL.x+=dx/(d||1)*(need-d); PL.z+=dz/(d||1)*(need-d); } }
+  if(WAYIN.zone==='box'){ const lim=PL.y>WALL_TOP-0.3?HALF+WALL_T-0.4:HALF-BODY_R; PL.x=clamp(PL.x,-lim,lim); PL.z=clamp(PL.z,-lim,lim); }
+  else if(WAYIN.zone==='garden'){ PL.x=clamp(PL.x,-150,150); PL.z=Math.min(PL.z,S_.Zd+150); }
+  const g=groundAt(PL.x,PL.z,PL.y,STEP,phys.list,phys.base), wasGround=PL.ground;
   if(PL.y<=g){ if(!wasGround&&PL.fallFrom-g>1.5) sfx('land',0.6); PL.y=g; PL.vy=0; PL.ground=true; }
   else if(wasGround&&PL.vy<=0&&PL.y-g<0.55){ PL.y=g; PL.vy=0; PL.ground=true; }
   else { if(PL.ground) PL.fallFrom=PL.y; PL.ground=false; }
@@ -196,12 +197,13 @@ function stepTreasure(dt,time){ glintT-=dt;
 let toastT=0; function toast(text,sub){ const el=$('toast'); el.innerHTML=''; el.append(text); if(sub){ const s=document.createElement('small'); s.textContent=sub; el.append(s); } el.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('on'),2800); }
 let hintText='', sayT=0; function showHint(t){ if(t===hintText) return; hintText=t; const h=$('hint'); if(t){ h.innerHTML=t; h.classList.remove('gone'); } else h.classList.add('gone'); }
 function say(desk,touch){ sayT=2.2; showHint(isTouch?touch:desk); }
-const WHERE={'':'on the sand',truck:'in the dump truck',stick:'on the craft stick',digger:'up on the digger',dozer:'on the bulldozer',mixer:'on the cement mixer',roller:'on the roller',cone:'on a cone',pail:'in the pail',rake:'on the rake',mould:'on the star',stirrer:'on the paint stirrer',cookie:'on the cookie!',acorn:'on an acorn',wall:'on top of the sandbox',seat:'on the corner seat'};
+const WHERE={'':'on the sand',truck:'in the dump truck',stick:'on the craft stick',digger:'up on the digger',dozer:'on the bulldozer',mixer:'on the cement mixer',roller:'on the roller',cone:'on a cone',pail:'in the pail',rake:'on the rake',mould:'on the star',stirrer:'on the paint stirrer',cookie:'on the cookie!',acorn:'on an acorn',wall:'on top of the sandbox',gap:'in the gap in the board',stair:'on the stairs',seat:'on the corner seat'};
 function stepHud(dt){ const w=PL.ground?WHERE[PL.on]||'on the sand':'in the air'; if($('hgt').textContent!==w) $('hgt').textContent=w;
   if(PL.ground&&PL.on==='truck') goal('truck'); if(PL.ground&&(PL.on==='wall'||PL.on==='seat')) goal('wall'); if(PL.ground&&PL.on==='digger') goal('digger'); if(stats.rolled>0) goal('roly');
   $('load').classList.toggle('full',PL.load>0); const lt=PL.load>0?'full of sand':'empty'; if($('loadTxt').textContent!==lt) $('loadTxt').textContent=lt;
   if(sayT>0){ sayT-=dt; return; }
   if(!started) return showHint('');
+  if(!WAYIN.landed) return showHint(WAYIN.zone==='garden'&&!WAYIN.opened?'Walk up to the red door':'');
   const k=t=>isTouch?'':'<kbd>'+t+'</kbd>';
   if(PL.load>0) showHint(PL.target?k('Right click')+'Tip the sand out here':k('Right click')+'Tip the sand out');
   else if(PL.target) showHint(stats.dug<3?k('Left click')+'Dig':'');
@@ -303,55 +305,54 @@ function scheduleForest(){ if(!forest||!AC) return; const now=AC.currentTime, un
     s.connect(f); f.connect(g); g.connect(d); s.start(t); s.stop(t+6.6); am.start(t); am.stop(t+6.6); F.cicada=t+R_(12,26); }
   if(F.peck<until){ const t=F.peck, d=spot(R_(-0.9,0.9),0.05,true); let tt=t; for(let i=0;i<16;i++){ fnoise(d,tt,0.012,1500,3,1); tt+=0.06-i*0.0018; } F.peck=t+R_(14,30); } }
 
-/* ---------- before play: Lennon on the lawn, looking up at the sandbox and its red door ---------- */
-const ZC=STAIR.Zd+15, _look=new THREE.Vector3(), _pos=new THREE.Vector3();
-function titleCam(time){ _pos.set(-1.2+Math.sin(time*0.23)*0.25,LAWN+EYE+0.04*Math.sin(time*0.6),ZC+Math.sin(time*0.17)*0.3); _look.set(-4.2+Math.sin(time*0.19)*0.4,LAWN+5.6+Math.sin(time*0.13)*0.3,STAIR.Zd);   /* the door a little right of the middle, clear of the title */
-  camera.position.copy(_pos); camera.lookAt(_look); }
-/* ---------- the way in: walk to the door, open it, climb the stairs straight ahead, step out of the gap in the board, and drop ----------
-   Each part is a stretch of time with where Lennon's eyes go from and to, and what they look at. Space skips to the drop. */
-const S_=STAIR, CLIMB=S_.n*0.36, WAY=[];
-{ const E=EYE, at=(x,y,z)=>new THREE.Vector3(x,y,z); let t=0; const seg=(dur,p1,l1,f)=>{ WAY.push({t0:t,t1:t+dur,p1,l1,f}); t+=dur; };
-  seg(2.0,at(0,LAWN+E,S_.Zd+1.9),at(0,LAWN+1.5,S_.Zd),'walk');
-  seg(1.3,at(0,LAWN+E,S_.Zd+1.8),at(0,LAWN+2.4,S_.Zd-6),'door');
-  seg(1.0,at(0,LAWN+0.5+E,S_.Zd-0.9),at(0,LAWN+4.5,S_.Zd-8),'walk');
-  seg(CLIMB,at(0,S_.top-1.5+E,S_.Zw+2.3),at(0,S_.top+1.2,S_.Zw-6),'climb'); WAY.climb=WAY[WAY.length-1];
-  seg(1.5,at(0,S_.top-1.2+E,S_.Zw+2.0),at(0,S_.top+1.0,S_.Zw-6),'top');
-  seg(1.3,at(0,S_.top+E,HALF+0.3),at(0,0,HALF-30),'walk');
-  seg(0.6,at(0,S_.top+E,HALF+0.2),at(0,-1,HALF-28),'hold');
-  WAY.end=t; }
-const INTRO={on:false,t:0,p0:new THREE.Vector3(),l0:new THREE.Vector3(),step:-1,falling:false,creaked:false,topCreak:false,load:-1};
+/* ---------- Lennon starts in the garden, on the lawn at the foot of the wall, and walks in himself ----------
+   The red door opens as he comes up to it and shuts behind him once he is through. Inside, the sandbox loads while he climbs and is swapped
+   in for the garden (see the two worlds, below). The top door opens as he reaches it; he walks out through the gap in the board, and
+   drops into the sand. */
+const S_=STAIR, ZC=S_.Zd+15;
+PL.x=-1.2; PL.z=ZC; PL.y=LAWN; PL.yaw=0.08; PL.pitch=0.32;   /* looking up the wall, the door a little right of the middle */
+const WAYIN={zone:'garden',load:-1,front:0,top:0,opened:false,shut:false,topOpen:false,landed:false};
+/* which world's solids and ground Lennon is in: the garden's flat lawn, or the sandbox's sand (and the lawn outside it) */
+const PHYS={garden:{list:GSOLIDS,base:()=>LAWN},box:{list:SOLIDS,base:(x,z)=>Math.abs(x)<HALF&&Math.abs(z)<HALF?heightAt(x,z):LAWN}};
+let phys=PHYS.garden;
 /* ---------- the two worlds ----------
    active is the one drawn. The sandbox is loaded while Lennon is in the stairwell, a step at a time, one step a frame: its shaders made,
    then it is drawn four times, once each way, into a tiny picture nobody sees, which sends all of it to the graphics card. Then it takes
    the garden's place, and the garden is thrown away. */
 let active=gScene;
 const warmRT=new THREE.WebGLRenderTarget(64,64), warmCam=new THREE.PerspectiveCamera(110,1,0.5,900);
-function loadStep(){ const k=INTRO.load; if(k===0) renderer.compile(scene,camera);
+function loadStep(){ const k=WAYIN.load; if(k===0) renderer.compile(scene,camera);
   else if(k<=4){ warmCam.position.set(0,26,0); warmCam.rotation.set(-0.35,(k-1)*Math.PI/2,0,'YXZ'); warmCam.updateMatrixWorld(); renderer.setRenderTarget(warmRT); renderer.render(scene,warmCam); renderer.setRenderTarget(null); }
-  INTRO.load++; }
+  WAYIN.load++; }
 /* throw a world (or part of one) away: everything in it that the sandbox does not also use */
 function keepSet(root,skip){ const keep=new Set(), add=o=>{ if(o===skip) return; if(o.geometry) keep.add(o.geometry); const ms=o.material?[].concat(o.material):[]; for(const m of ms){ keep.add(m); for(const k in m) if(m[k]&&m[k].isTexture) keep.add(m[k]); } o.children.forEach(add); }; add(root); return keep; }
 function throwAway(root,keep){ root.traverse(o=>{ if(o.geometry&&!keep.has(o.geometry)) o.geometry.dispose(); const ms=o.material?[].concat(o.material):[]; for(const m of ms){ if(keep.has(m)) continue; for(const k in m) if(m[k]&&m[k].isTexture&&!keep.has(m[k])) m[k].dispose(); m.dispose(); } }); if(root.parent) root.parent.remove(root); }
 function swapWorlds(){ active=scene; scene.add(points); const g=gScene; setTimeout(()=>{ const keep=keepSet(scene); keep.add(INK_MAT); throwAway(g,keep); if(gSun.shadow.map) gSun.shadow.map.dispose(); g.clear(); },0); }
-function dropStair(){ for(const l of STUB.userData.lights){ const w=new THREE.Vector3(); l.getWorldPosition(w); l.intensity=0; scene.add(l); l.position.copy(w); }   /* (the lamps stay, dark, so no shader has to be remade) */
+function dropStair(){ for(let i=SOLIDS.length-1;i>=0;i--) if(SOLIDS[i].tag==='stair') SOLIDS.splice(i,1);   /* its solids go too */
+  for(const l of STUB.userData.lights){ const w=new THREE.Vector3(); l.getWorldPosition(w); l.intensity=0; scene.add(l); l.position.copy(w); }   /* (the lamps stay, dark, so no shader has to be remade) */
   const keep=keepSet(scene,STUB); keep.add(INK_MAT); throwAway(STUB,keep); }
-function beginWay(){ if(INTRO.on||started) return; ensureAudio(); INTRO.on=true; INTRO.t=0; INTRO.load=-1; INTRO.p0.copy(camera.position); INTRO.l0.copy(_look); $('intro').classList.add('gone'); grab(); }
-function stepWay(dt){ const I=INTRO; I.t+=dt; let i=WAY.findIndex(s=>I.t<s.t1); if(i<0){ dropIn(); return; }
-  const s=WAY[i], u=smooth(0,1,(I.t-s.t0)/(s.t1-s.t0)), p0=i?WAY[i-1].p1:I.p0, l0=i?WAY[i-1].l1:I.l0;
-  _pos.lerpVectors(p0,s.p1,s.f==='climb'?(I.t-s.t0)/(s.t1-s.t0):u); _look.lerpVectors(l0,s.l1,u);
-  if(s.f==='climb'){ const k=(I.t-s.t0)/(s.t1-s.t0), st=Math.floor(k*S_.n); _pos.y+=Math.abs(Math.sin(k*S_.n*Math.PI))*0.12; _look.copy(_pos).add(_v1.set(0,lerp(3.6,1.2,smooth(0.7,1,k)),-6)); if(st!==I.step){ I.step=st; sfx('wood',0.7); } }
-  else if(s.f==='walk'){ const k=(I.t-s.t0)*4.2; _pos.y+=Math.abs(Math.sin(k))*0.05; const st=Math.floor(k/Math.PI); if(st!==I.step){ I.step=st; sfx(s.p1.y>S_.top?'wood':'step',0.4); } }
-  if(s.f==='door'){ if(!I.creaked){ I.creaked=true; sfx('creak'); } DOOR.pivot.rotation.y=-1.95*smooth(0,0.85,(I.t-s.t0)/(s.t1-s.t0)); }
-  if(s.f==='top'){ if(!I.topCreak){ I.topCreak=true; sfx('creak'); } const o=1.9*smooth(0.15,0.9,(I.t-s.t0)/(s.t1-s.t0)); for(const d of DOOR.tops) d.rotation.y=o; }
-  /* in the stairwell: load the sandbox, then swap it in */
-  if(active===gScene&&I.t>WAY.climb.t0){ if(I.load<0) I.load=0; if(I.load<=4) loadStep(); else if(I.t>WAY.climb.t0+CLIMB*0.3) swapWorlds(); }
-  camera.position.copy(_pos); camera.lookAt(_look); }
-function dropIn(){ if(active!==scene){ while(INTRO.load<=4){ if(INTRO.load<0) INTRO.load=0; loadStep(); } swapWorlds(); } for(const d of DOOR.tops) d.rotation.y=1.9; INTRO.on=false; INTRO.falling=true; started=true;
-  PL.x=0; PL.z=HALF-0.45; PL.y=S_.top; PL.vx=0; PL.vz=-2.6; PL.vy=2.2; PL.ground=false; PL.fallFrom=S_.top; PL.yaw=0; PL.pitch=-0.25; sfx('whoosh'); }
-function landed(){ INTRO.falling=false; dropStair(); spray(PL.x,PL.y,PL.z,60,4,2.6); sfx('land',1); ['keys','hud','todo','aim'].forEach(id=>$(id).classList.remove('gone')); $('note').classList.toggle('gone',isTouch||locked);
+function loadAll(){ if(WAYIN.load<0) WAYIN.load=0; while(WAYIN.load<=4) loadStep(); }
+function stepWayIn(dt){ const W=WAYIN;
+  if(W.zone==='garden'||W.zone==='stair'){
+    /* the front door: opens as he comes up to it, shuts behind him once he is well inside */
+    if(!W.opened&&Math.hypot(PL.x,PL.z-(S_.Zd+1))<3.4){ W.opened=true; sfx('creak'); }
+    if(W.opened&&!W.shut&&PL.z<S_.Zd-2.4){ W.shut=true; W.zone='stair'; sfx('creak'); }
+    const want=W.opened&&!W.shut?-1.95:0, was=W.front; W.front=damp(W.front,want,W.shut?5:3,dt); if(W.shut&&was<-0.08&&W.front>=-0.08) sfx('thump',0.8);
+    DOOR.pivot.rotation.y=W.front; DOOR.frontSolid.off=W.front<-0.5;
+    /* in the stairwell, with the door shut: load the sandbox a step a frame, then swap it in */
+    if(active===gScene&&W.shut&&W.front>-0.03){ if(W.load<0) W.load=0; if(W.load<=4) loadStep(); else if(PL.z<S_.Zd-3) { swapWorlds(); phys=PHYS.box; } }
+    if(active===gScene&&PL.z<S_.Zw+4){ loadAll(); swapWorlds(); phys=PHYS.box; }   /* (if he runs up faster than it loads) */
+    /* the top door: opens as he reaches it, once the sandbox is there behind it */
+    if(active===scene&&!W.topOpen&&Math.hypot(PL.x,PL.z-(S_.Zw+1.2))<3.2&&PL.y>S_.top-3){ W.topOpen=true; sfx('creak'); }
+    W.top=damp(W.top,W.topOpen?1.9:0,3,dt); for(const d of DOOR.tops) d.rotation.y=W.top; for(const s of DOOR.topSolids) s.off=W.top>0.6;
+    if(active===scene&&PL.z<HALF-0.2) W.zone='box'; }
+  if(W.zone==='box'&&!W.landed&&PL.ground&&PL.on!=='wall'&&PL.on!=='stair'&&PL.on!=='gap') landed(); }
+function landed(){ WAYIN.landed=true; dropStair(); spray(PL.x,PL.y,PL.z,60,4,2.6); sfx('land',1); ['hud','todo'].forEach(id=>$(id).classList.remove('gone'));
   if(isTouch||innerWidth<560) toggleTodo(true); toast('Lennon\'s Playpen','Something glints in the sand…'); }
-$('beginBtn').addEventListener('click',beginWay);
-addEventListener('keydown',e=>{ if(INTRO.on&&(e.code==='Space'||e.code==='Enter')){ INTRO.t=WAY.end; e.preventDefault(); } });
+/* before Play: Lennon stands where he is, breathing */
+function idleCam(time){ camera.position.set(PL.x+Math.sin(time*0.23)*0.12,PL.y+EYE+0.03*Math.sin(time*0.6),PL.z); camera.rotation.set(PL.pitch+Math.sin(time*0.13)*0.015,PL.yaw+Math.sin(time*0.19)*0.02,0,'YXZ'); }
+function play(){ if(started) return; started=true; ensureAudio(); $('intro').classList.add('gone'); ['keys','aim'].forEach(id=>$(id).classList.remove('gone')); $('note').classList.toggle('gone',isTouch||locked); grab(); }
+$('beginBtn').addEventListener('click',play);
 /* the forest can only be heard once the page has been touched: the first click or key anywhere starts the sound */
 addEventListener('pointerdown',()=>ensureAudio(),{once:true}); addEventListener('keydown',()=>ensureAudio(),{once:true});
 renderTodo();
@@ -359,14 +360,14 @@ renderTodo();
 /* the glare: bright when the sun is near the middle of the view and nothing solid is in front of it */
 const _sv=new THREE.Vector3(), glareEl=$('glare'); let glareK=0, glareN=0, sunHidden=false;
 function stepGlare(){ _sv.copy(camera.position).addScaledVector(SUN_DIR,100).project(camera); const fw=_v2.set(0,0,-1).applyQuaternion(camera.quaternion), a=fw.dot(SUN_DIR);
-  if(++glareN%8===0){ let hid=rayHitsSolid(camera.position,SUN_DIR,120)<120; for(let t=1;t<120&&!hid;t+=2){ const x=camera.position.x+SUN_DIR.x*t, z=camera.position.z+SUN_DIR.z*t; if(Math.abs(x)<HALF&&Math.abs(z)<HALF&&camera.position.y+SUN_DIR.y*t<heightAt(x,z)) hid=true; } sunHidden=hid; }
+  if(++glareN%8===0){ let hid=rayHitsSolid(camera.position,SUN_DIR,120,phys.list)<120; for(let t=1;t<120&&!hid&&active===scene;t+=2){ const x=camera.position.x+SUN_DIR.x*t, z=camera.position.z+SUN_DIR.z*t; if(Math.abs(x)<HALF&&Math.abs(z)<HALF&&camera.position.y+SUN_DIR.y*t<heightAt(x,z)) hid=true; } sunHidden=hid; }
   glareK=damp(glareK,a>0.55&&_sv.z<1&&!sunHidden?smooth(0.55,0.97,a):0,5,1/60);
   glareEl.style.opacity=(glareK*0.9).toFixed(3); glareEl.style.setProperty('--gx',((_sv.x*0.5+0.5)*100).toFixed(1)+'%'); glareEl.style.setProperty('--gy',((-_sv.y*0.5+0.5)*100).toFixed(1)+'%'); }
 
 /* ---------- loop ---------- */
 let last=performance.now(), time=0;
 function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=now; time+=dt;
-  if(started){ stepPlayer(dt); if(INTRO.falling&&PL.ground) landed(); } else if(INTRO.on) stepWay(dt); else titleCam(time);
+  if(started){ stepPlayer(dt); stepWayIn(dt); } else idleCam(time);
   camera.updateMatrixWorld();
   stepShovel(dt,time); if(active===scene){ stepBugs(dt,time,{x:PL.x,z:PL.z,y:PL.y,speed:PL.speed},started&&lastDig&&time-lastDig.t<0.3?lastDig:null); stepTreasure(dt,time); flushSand(); }
   stepParticles(dt); stepHud(dt); stepAudio(dt);
@@ -374,9 +375,9 @@ function frame(now){ const dt=window.__dt||Math.min(0.05,(now-last)/1000); last=
   sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR,3600); stepGlare();
   if(active===gScene){ gSun.position.copy(sun.position); gSun.target.position.copy(sun.target.position); gSunDisc.position.copy(sunDisc.position); stepLight(time,camera.position); }
   renderer.clear(); renderer.render(active,camera);
-  if(started||INTRO.on&&INTRO.t>3){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
+  if(started){ renderer.clearDepth(); renderer.render(vmScene,vmCam); }
   window.__frames=(window.__frames||0)+1; requestAnimationFrame(frame); }
 poolsDone(); resize();
-window.playpen={swapNow:()=>{ while(INTRO.load<=4){ if(INTRO.load<0) INTRO.load=0; loadStep(); } if(active!==scene) swapWorlds(); },active:()=>active===scene?'sandbox':'garden',gScene,STUB,ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>{ beginWay(); INTRO.t=WAY.end; },way:()=>beginWay(),INTRO,goal,look};   /* for testing */
-{ const b=$('beginBtn'); b.disabled=false; b.textContent='Open the door'; }
+window.playpen={WAYIN,play,GSOLIDS,pushOut,groundAt,stepPlayer,phys:()=>phys,active:()=>active===scene?'sandbox':'garden',gScene,STUB,ensureAudio,music:()=>music,scene,renderer,P,DAND,LEAVES,TOYS,PL,stats,done,TREASURE,BUGS,SOLIDS,heightAt,dig,drop,pat,keys,act:a=>{ wantAct=a; },jump:()=>{ wantJump=true; },start:()=>play(),goal,look};   /* for testing */
+{ const b=$('beginBtn'); b.disabled=false; b.textContent='Play'; }
 requestAnimationFrame(frame);

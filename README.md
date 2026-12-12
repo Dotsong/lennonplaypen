@@ -10,12 +10,13 @@ The look is Maleficium's cel style: light in three hard bands (`celRamp`), detai
 
 The title screen is Lennon standing on the lawn at the foot of the sandbox wall: weathered planks, bolted and mossed, so tall and so wide that there is nothing else to see, with a little red door at its foot under a painted sign, and clover, ferns and toadstools all round. The sun comes through the leaves overhead in patches and shafts.
 
-**Open the door** and he walks up to it, opens it, and climbs the stairwell straight ahead to a second red door at the top. It opens onto a gap in the top of the sandbox's north board, and he drops in. Space skips the stairs.
+Press **Play** and Lennon is yours from the start: walk him about the garden, and up to the red door, which opens as he reaches it and shuts behind him once he is inside. Climb the stairwell straight ahead to the second red door at the top, which opens as he reaches it onto a gap in the top of the sandbox's north board, and step off into the sand.
 
 That is a cheat, and the wall hides it. The garden (`gScene`, in `workshop/garden.js`) and the sandbox (`scene`) are two separate worlds, and the spaces don't match: he climbs 11 up a wall 95 high and comes out at the top of the sandbox.
 - While he is in the garden, the sandbox is not drawn or updated at all, so none of it is loaded onto the graphics card.
 - The stairwell is built exactly the same, in the same place, in both worlds (`buildStair`), and both copies are shut at the top.
-- Once he is inside it, the sandbox loads a step at a time, one step a frame: its shaders are compiled, then it is drawn four ways into a tiny hidden picture, which sends everything to the graphics card (`loadStep`). Then it quietly takes the garden's place, and the garden is thrown away (`swapWorlds`).
+- Once he is inside it and the door has shut behind him, the sandbox loads a step at a time, one step a frame: its shaders are compiled, then it is drawn four ways into a tiny hidden picture, which sends everything to the graphics card (`loadStep`). Then it quietly takes the garden's place, and the garden is thrown away (`swapWorlds`). If he runs up faster than that, it all happens at once before the top door opens. The sandbox's copy of the stairwell has the same shut door and wall at its bottom, so even looking back down the stairs shows nothing different.
+- In each world Lennon walks on that world's ground and is stopped by that world's solids (`PHYS`): the garden's flat lawn, wall and plants, or the sandbox's sand, toys, bugs and the lawn outside it.
 - When he drops in, the stairwell behind him is thrown away too (`dropStair`). Its lamps stay in the scene, switched off, so no shader has to be rebuilt.
 
 ## How to play

@@ -6,7 +6,8 @@
    stairwell, the sandbox is loaded (play.js, stepWay) and then quietly swapped in for the garden; the garden is thrown away. When the top
    door opens he is at a gap in the top of the sandbox's north board, which is impossible (he has climbed 11 of a wall 90 high) and nobody
    can tell. When he drops in, the stairwell behind him is thrown away too. */
-const DOOR={pivot:null,tops:[]};
+const DOOR={pivot:null,tops:[],topSolids:[],frontSolid:null};
+const GSOLIDS=[];   /* what stops Lennon in the garden */
 const gScene=new THREE.Scene(); gScene.fog=scene.fog;
 const gSun=new THREE.DirectionalLight(0xffe6bd,1.05); gSun.castShadow=true; gSun.shadow.mapSize.set(2048,2048); gSun.shadow.bias=-0.0006; gSun.shadow.normalBias=0.05;
 { const sc=gSun.shadow.camera; sc.left=-52; sc.right=52; sc.top=52; sc.bottom=-52; sc.near=1; sc.far=520; }
@@ -23,7 +24,7 @@ function redDoor(parent,w,h,x,y,z){ const ds=new THREE.Shape(); arch(ds,w-0.06,h
 /* the stairwell: side walls, a roof of close planks, the steps, three lanterns, and at the top a wall with the second red door in it.
    Everything Lennon can see from inside it, and nothing else; the same in both worlds. */
 const ST_M={ wood:toon({map:woodTex,color:'#c69460'}), woodD:toon({map:woodTex,color:'#a87a4a'}), step:toon({map:woodTex,color:'#d6a870'}), lamp:toon({color:'#3a3640'}), glow:new THREE.MeshBasicMaterial({color:0xffd48a}) };
-function buildStair(root){ const S=STAIR, Zw=S.Zw, Zd=S.Zd, H0d=3.5, Htop=3.2, x0=S.half, M=ST_M, lights=[];
+function buildStair(root,list,bottom){ const S=STAIR, Zw=S.Zw, Zd=S.Zd, H0d=3.5, Htop=3.2, x0=S.half, M=ST_M, lights=[];
   for(const sx of [-1,1]){ const sh=new THREE.Shape(); sh.moveTo(Zw,LAWN-0.5); sh.lineTo(Zd,LAWN-0.5); sh.lineTo(Zd,LAWN+H0d); sh.lineTo(Zw,S.top+Htop); sh.closePath();
     const g=new THREE.ExtrudeGeometry(sh,{depth:0.5,bevelEnabled:false}); g.rotateY(-Math.PI/2); const uv=g.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)/40,uv.getY(k)/40);
     part(g,M.wood,sx>0?x0+0.5:-x0,0,0,root); }
@@ -38,9 +39,17 @@ function buildStair(root){ const S=STAIR, Zw=S.Zw, Zd=S.Zd, H0d=3.5, Htop=3.2, x
   const twg=new THREE.ExtrudeGeometry(tw,{depth:0.3,bevelEnabled:false}); { const uv=twg.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)/20,uv.getY(k)/20); }
   part(twg,M.woodD,0,0,Zw-0.15,root);
   const top=redDoor(root,2.0,2.6,0,S.top,Zw-0.08); DOOR.tops.push(top);
+  /* the bottom end, for the sandbox's copy only (in the garden the wall itself is there): the back of the wall, and the front door, shut */
+  if(bottom){ const be=new THREE.Shape(); be.moveTo(-x0-0.5,LAWN-0.5); be.lineTo(x0+0.5,LAWN-0.5); be.lineTo(x0+0.5,LAWN+H0d+0.6); be.lineTo(-x0-0.5,LAWN+H0d+0.6); be.closePath(); const bh=new THREE.Path(); arch(bh,1.5,2.5,LAWN); be.holes.push(bh);
+    const bg=new THREE.ExtrudeGeometry(be,{depth:0.6,bevelEnabled:false,curveSegments:16}); { const uv=bg.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)/36,(uv.getY(k)-LAWN)/36); }
+    const m=new THREE.Mesh(bg,WALL_M); m.position.z=Zd-0.3; m.receiveShadow=true; root.add(m); redDoor(root,1.5,2.5,0,LAWN,Zd+0.05);
+    solid(0,Zd,0,x0+0.5,0.3,LAWN-1,LAWN+H0d+0.6,undefined,0,list); }
+  /* what stops him: the steps as one slope, the two side walls, and the top door while it is shut */
+  const L=S.run, zc=Zw+L/2; solid(0,zc,Math.PI/2,L/2,x0,LAWN-1,LAWN+0.15,S.top,1.4,list);   /* (starting low enough to step onto) */
+  for(const sx of [-1,1]) solid(sx*(x0+0.25),zc,0,0.25,L/2+0.4,LAWN-1,S.top+Htop+0.4,undefined,0,list);
+  DOOR.topSolids.push(solid(0,Zw,0,x0,0.14,S.top-1,S.top+Htop,undefined,0,list));
   return {lights}; }
 /* the sandbox's copy of the stairwell, behind the gap in its north board */
-const STUB=new THREE.Group(); scene.add(STUB); STUB.userData.lights=buildStair(STUB).lights;
 
 /* ---------- the garden ---------- */
 /* the wall: planks laid one on another, each as tall as a house, weathered, bolted, mossed along its seams, and so wide and so tall that
@@ -56,20 +65,24 @@ const plankTex=celTex(1024,1024,(x,W,H)=>{ let sd=23; const R=()=>(sd=(sd*16807)
     x.fillStyle='#3a2a22'; for(let i=0;i<4;i++){ const bx=(i+0.5)/4*W+(R()-0.5)*40; x.beginPath(); x.arc(bx,y0+ph/2,9,0,7); x.fill(); x.fillStyle='rgba(255,230,190,.35)'; x.beginPath(); x.arc(bx-3,y0+ph/2-3,3,0,7); x.fill(); x.fillStyle='#3a2a22'; } }   /* bolts */
   for(let i=0;i<3;i++){ const kx=R()*W, ky=R()*H; x.strokeStyle='rgba(74,46,28,.6)'; x.lineWidth=3; for(let r=6;r<46;r+=7){ x.beginPath(); x.ellipse(kx,ky,r*1.6,r*0.8,0,0,7); x.stroke(); } x.fillStyle='#4a2e1c'; x.beginPath(); x.ellipse(kx,ky,8,5,0,0,7); x.fill(); } });   /* knots */
 plankTex.wrapS=plankTex.wrapT=THREE.RepeatWrapping; plankTex.anisotropy=8;
+const WALL_M=toon({map:plankTex});
 { const S=STAIR, Zd=S.Zd, DW=1.5, DH=2.5, sh=new THREE.Shape(); sh.moveTo(-WALL_W/2,LAWN-1); sh.lineTo(WALL_W/2,LAWN-1); sh.lineTo(WALL_W/2,LAWN+WALL_H); sh.lineTo(-WALL_W/2,LAWN+WALL_H); sh.closePath();
   const hole=new THREE.Path(); arch(hole,DW,DH,LAWN); sh.holes.push(hole);
   const wg=new THREE.ExtrudeGeometry(sh,{depth:0.6,bevelEnabled:false,curveSegments:16}); { const uv=wg.attributes.uv; for(let k=0;k<uv.count;k++) uv.setXY(k,uv.getX(k)/36,(uv.getY(k)-LAWN)/36); }
-  const wall=new THREE.Mesh(wg,toon({map:plankTex})); wall.position.z=Zd-0.3; wall.receiveShadow=true; gScene.add(wall);   /* (it casts no shadow, so the stairwell behind it is lit just as the sandbox's copy is) */
+  const wall=new THREE.Mesh(wg,WALL_M); wall.position.z=Zd-0.3; wall.receiveShadow=true; gScene.add(wall);   /* (it casts no shadow, so the stairwell behind it is lit just as the sandbox's copy is) */
   const cap=part(rbox(WALL_W,2.2,3.2,0.6),toon({map:woodTex,color:'#a87a4a'}),0,LAWN+WALL_H+1.1,Zd-1.3,gScene); cap.castShadow=false;
   const frame=new THREE.Shape(); arch(frame,DW+0.5,DH+0.25,LAWN); const fh=new THREE.Path(); arch(fh,DW,DH,LAWN); frame.holes.push(fh);
   part(new THREE.ExtrudeGeometry(frame,{depth:0.2,bevelEnabled:true,bevelSize:0.05,bevelThickness:0.05,bevelSegments:1}),ST_M.woodD,0,0,Zd+0.3,gScene);
   DOOR.pivot=redDoor(gScene,DW,DH,0,LAWN,Zd+0.05);
+  /* the wall stops him everywhere but the doorway, and the door stops him while it is shut */
+  const half=WALL_W/2, sw=(half-DW/2)/2; for(const sx of [-1,1]) solid(sx*(DW/2+sw),Zd,0,sw,0.3,LAWN-1,LAWN+WALL_H,undefined,0,GSOLIDS);
+  solid(0,Zd,0,DW/2,0.3,LAWN+DH-0.05,LAWN+WALL_H,undefined,0,GSOLIDS); DOOR.frontSolid=solid(0,Zd+0.05,0,DW/2,0.16,LAWN-1,LAWN+DH,undefined,0,GSOLIDS);
   const signTex=celTex(512,128,(x,W,H)=>{ x.fillStyle='#f2dfbc'; x.fillRect(0,0,W,H); x.strokeStyle='#b58a5a'; x.lineWidth=6; x.strokeRect(5,5,W-10,H-10);
     x.strokeStyle='#5f9a4a'; x.lineWidth=4; for(const s of [-1,1]){ x.beginPath(); x.moveTo(W/2+s*70,H-22); x.quadraticCurveTo(W/2+s*150,H-6,W/2+s*230,H-24); x.stroke(); for(let k=0;k<4;k++){ x.fillStyle='#5f9a4a'; x.beginPath(); x.ellipse(W/2+s*(95+k*38),H-14-(k%2)*8,8,4,s*0.5,0,7); x.fill(); } }
     x.fillStyle='#2f6a45'; x.font='400 64px "Patrick Hand", "Comic Sans MS", cursive'; x.textAlign='center'; x.textBaseline='middle'; x.fillText("Lennon's Playpen",W/2,H*0.42); });
   const sign=part(rbox(3.4,0.86,0.16,0.08),toon({color:'#e8d2ab'}),0,LAWN+DH+0.78,Zd+0.42,gScene); decal(sign,signTex,3.3,0.8,0,0,0.09,0);
   for(const sx of [-1,1]) part(new THREE.CylinderGeometry(0.05,0.05,0.2,6).rotateX(Math.PI/2),toon({color:'#6b6b72'}),sx*1.4,LAWN+DH+0.78,Zd+0.52,gScene,false);
-  const GST=new THREE.Group(); gScene.add(GST); buildStair(GST);
+  const GST=new THREE.Group(); gScene.add(GST); buildStair(GST,GSOLIDS,false);
   const lawn=new THREE.Mesh(new THREE.PlaneGeometry(1600,1600).rotateX(-Math.PI/2),LAWN_MAT); lawn.position.set(0,LAWN,Zd+400); lawn.receiveShadow=true; gScene.add(lawn); }
 
 /* the plants round the door: dense, low and green, as a beetle would see it */
@@ -84,9 +97,9 @@ const PG={ fern:pool(frondGeo,toon({color:0xffffff,side:THREE.DoubleSide}),900,f
   stem:pool((()=>{ const g=new THREE.CylinderGeometry(0.16,0.22,1,10); g.translate(0,0.5,0); return g; })(),toon({color:'#f6ead8'}),40,true,true,gScene) };
 function fern(x,z,s){ const n=7+Math.floor(rnd()*4), col=FERN[Math.floor(rnd()*4)], y0=rnd()*6;
   for(let k=0;k<n;k++){ const a=y0+k/n*6.283+(rnd()-0.5)*0.3; put(PG.fern,x,LAWN,z,s*(0.9+rnd()*0.3),s*(0.85+rnd()*0.35),s*(0.9+rnd()*0.3),a,col,0.15+rnd()*0.35,(rnd()-0.5)*0.2); } }
-function toadstool(x,z,s){ put(PG.stem,x,LAWN,z,s,s*1.6,s,0,C('#f6ead8')); put(PG.cap,x,LAWN+s*1.55,z,s*0.95,s*0.62,s*0.95,rnd()*6,C(pick(['#d9534a','#d9534a','#e8a060']))); }
+function toadstool(x,z,s){ solid(x,z,0,0.2*s,0.2*s,LAWN-1,LAWN+s*2.15,undefined,0,GSOLIDS); put(PG.stem,x,LAWN,z,s,s*1.6,s,0,C('#f6ead8')); put(PG.cap,x,LAWN+s*1.55,z,s*0.95,s*0.62,s*0.95,rnd()*6,C(pick(['#d9534a','#d9534a','#e8a060']))); }
 { const S=STAIR, Zc=S.Zd+15, front=z=>z>S.Zd+1.2, clear=(x,z,r)=>!(Math.abs(x)<3.4+r&&z<Zc+30)&&Math.hypot(x+1.2,z-Zc)>r+3;   /* in front of the wall, off the path, not on Lennon */
-  const cl=(x,z,s)=>clover(x,LAWN,z,s,gScene,PG.stalk);
+  const cl=(x,z,s)=>{ clover(x,LAWN,z,s,gScene,PG.stalk); solid(x,z,0,0.1*s,0.1*s,LAWN-1,LAWN+s*0.7,undefined,0,GSOLIDS); };
   /* framing the view up the wall: big ferns to the right, clover to the left, as in a picture */
   fern(7,Zc+2,6.5); fern(11,Zc-6,7.5); fern(15,Zc+3,9); fern(-15,Zc-10,7); fern(-11,Zc+4,6); fern(5,S.Zd+2.5,3.6); fern(-5.2,S.Zd+2,3.4); fern(8,S.Zd+7,4.5);
   cl(-6.5,Zc+1.5,6.4); cl(-9,Zc-6,5.6); cl(-5,Zc-11,3.6); cl(-4.6,S.Zd+2.5,2.4); cl(4.8,S.Zd+5,2.8); cl(5.2,Zc-1,3.2);
@@ -120,3 +133,6 @@ function stepLight(time,cam){ dappleTex.offset.set(Math.sin(time*0.13)*0.006+Mat
   for(const b of BEAMS){ const k=0.85+0.15*Math.sin(time*0.5+b.ph)+0.08*Math.sin(time*1.7+b.ph*2); b.m.scale.set(b.w*k,1,b.w*k); }
   const outside=cam.z>STAIR.Zd+0.5; for(const b of BEAMS) b.m.visible=outside;
   if(outside&&rnd()<0.5){ const a=rnd()*6.283, r=2+rnd()*12; emit(cam.x+Math.cos(a)*r,LAWN+0.5+rnd()*5,cam.z-3+Math.sin(a)*r,(rnd()-0.5)*0.15,(rnd()-0.5)*0.08,(rnd()-0.5)*0.15,4+rnd()*3,0.05+rnd()*0.04,1,0.95,0.78,-0.01,1); } }
+
+/* the sandbox's copy of the stairwell, behind the gap in its north board, with its own bottom door (shut) and its own solids */
+curTag='stair'; const STUB=new THREE.Group(); scene.add(STUB); STUB.userData.lights=buildStair(STUB,SOLIDS,true).lights; curTag='';
