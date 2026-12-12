@@ -233,18 +233,19 @@ function rayHitsSolid(o,dir,d){ for(const s of SOLIDS){ for(let t=0.2;t<d;t+=0.2
     curTag='seat'; solid(sx*(HALF+WALL_T-4),sz*(HALF+WALL_T-4),Math.PI/4,11.3,5.66,WALL_TOP,WALL_TOP+1.1); } curTag=''; }
 
 /* ---------- the lawn, and the giant garden round the sandbox ---------- */
+let LAWN_MAT=null;
 { const GS=1024, lawnTex=celTex(GS,GS,x=>{ let sd=41; const R=()=>(sd=(sd*16807)%2147483647)/2147483647; x.fillStyle='#5b8a45'; x.fillRect(0,0,GS,GS);
     for(let i=0;i<600;i++){ x.fillStyle=['#4e7c3c','#679a4f','#57863f'][i%3]; x.beginPath(); x.ellipse(R()*GS,R()*GS,8+R()*30,5+R()*16,R()*3,0,7); x.fill(); }
     x.fillStyle='#6e5638'; for(let i=0;i<220;i++){ x.beginPath(); x.ellipse(R()*GS,R()*GS,2+R()*5,2+R()*4,0,0,7); x.fill(); } });
   lawnTex.wrapS=lawnTex.wrapT=THREE.RepeatWrapping; lawnTex.repeat.set(24,24);
-  const g=new THREE.PlaneGeometry(9000,9000); g.rotateX(-Math.PI/2); const lawn=new THREE.Mesh(g,toon({map:lawnTex})); lawn.position.y=LAWN; lawn.receiveShadow=true; scene.add(lawn); }
+  const g=new THREE.PlaneGeometry(9000,9000); g.rotateX(-Math.PI/2); LAWN_MAT=toon({map:lawnTex}); const lawn=new THREE.Mesh(g,LAWN_MAT); lawn.position.y=LAWN; lawn.receiveShadow=true; scene.add(lawn); }
 
 /* instanced pools, as in Maleficium's forest: one shape drawn many times, each with its own place, size and color */
 const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _e=new THREE.Euler(), _p=new THREE.Vector3(), _s=new THREE.Vector3();
 const POOLS=[];
-function pool(geo,mat,cap,shadow,ink){ const m=new THREE.InstancedMesh(geo,mat,cap); m.frustumCulled=false; m.castShadow=!!shadow; m.receiveShadow=true;
-  m.setColorAt(0,new THREE.Color(0xffffff)); m.count=0; const p={m,cap,n:0}; scene.add(m); POOLS.push(p);
-  if(ink){ const o=new THREE.InstancedMesh(inkGeo(geo),INK_MAT,cap); o.instanceMatrix=m.instanceMatrix; o.frustumCulled=false; o.count=0; scene.add(o); p.ink=o; }
+function pool(geo,mat,cap,shadow,ink,parent){ const m=new THREE.InstancedMesh(geo,mat,cap); m.frustumCulled=false; m.castShadow=!!shadow; m.receiveShadow=true;
+  m.setColorAt(0,new THREE.Color(0xffffff)); m.count=0; const p={m,cap,n:0}; (parent||scene).add(m); POOLS.push(p);
+  if(ink){ const o=new THREE.InstancedMesh(inkGeo(geo),INK_MAT,cap); o.instanceMatrix=m.instanceMatrix; o.frustumCulled=false; o.count=0; (parent||scene).add(o); p.ink=o; }
   return p; }
 function put(p,x,y,z,sx,sy,sz,ry,col,rx,rz){ if(p.n>=p.cap) return -1; _e.set(rx||0,ry||0,rz||0,'YXZ'); _q.setFromEuler(_e); _m.compose(_p.set(x,y,z),_q,_s.set(sx,sy,sz));
   p.m.setMatrixAt(p.n,_m); p.m.setColorAt(p.n,col); return p.n++; }
@@ -264,16 +265,16 @@ const P={ blade:pool(bladeGeo,toon({map:bladeTex,side:THREE.DoubleSide}),2600,tr
 /* the grass: a forest of blades all round the boards, thick near them and on out over the lawn, leaning every way */
 { for(let i=0;i<2600;i++){ const a=rnd()*Math.PI*2, side=Math.floor(rnd()*4), u=(rnd()*2-1)*(HALF+40), out=HALF+WALL_T+0.5+Math.pow(rnd(),1.5)*150;
     const x=side<2?u:(side===2?-out:out), z=side<2?(side===0?-out:out):u; const near=1-smooth(HALF+WALL_T,HALF+90,Math.max(Math.abs(x),Math.abs(z))), h=(18+rnd()*42)*(0.75+0.4*near), w=(1.4+rnd()*1.6)*h/40;
-    if(Math.max(Math.abs(x),Math.abs(z))<HALF+WALL_T+0.6+w*1.1||inWay(x,z,w*1.2)||x>-95&&x<36&&z>STAIR.Zw-1&&z<STAIR.Zd+95) continue;   /* (and the glade before the door is kept open to the sun) */   /* the blade's foot stays clear of the boards, the stair house and the path */
+    if(Math.max(Math.abs(x),Math.abs(z))<HALF+WALL_T+0.6+w*1.1||inWay(x,z,w*1.2)) continue;   /* the blade's foot stays clear of the boards, the stair house and the path */
     put(P.blade,x,LAWN,z,w*2,h,w*2.2,a,GRASS[Math.floor(rnd()*6)],0,(rnd()-0.5)*0.25); } }
 
 /* clover: three heart-shaped leaves on a stalk, each as wide as a room */
 const heartGeo=(()=>{ const sh=new THREE.Shape(); sh.moveTo(0,0); sh.bezierCurveTo(-0.15,0.25,-0.62,0.42,-0.5,0.82); sh.bezierCurveTo(-0.4,1.04,-0.08,1.02,0,0.84); sh.bezierCurveTo(0.08,1.02,0.4,1.04,0.5,0.82); sh.bezierCurveTo(0.62,0.42,0.15,0.25,0,0);
   const g=new THREE.ShapeGeometry(sh,10); g.rotateX(-Math.PI/2); return celDeform(g,v=>{ v.y=0.12*Math.abs(v.x)*1.4+0.06*v.z*v.z; }); })();
 const cloverTex=celTex(128,128,(x,W,H)=>{ x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.strokeStyle='#e6f0e0'; x.lineWidth=5; x.beginPath(); x.ellipse(W/2,H*0.62,W*0.32,H*0.2,0,Math.PI*1.1,Math.PI*1.9); x.stroke(); });   /* the pale chevron across a clover leaf */
-function clover(x,y,z,s,parent){ const g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=rnd()*6.28; (parent||scene).add(g); const st=s*(0.75+rnd()*0.5);
+function clover(x,y,z,s,parent,stalks){ const g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=rnd()*6.28; (parent||scene).add(g); const st=s*(0.75+rnd()*0.5);
   const col=pick(['#4f9a48','#5aa652','#468f42']), lm=toon({color:col,side:THREE.DoubleSide,map:cloverTex});
-  put(P.stalk,x,y,z,0.09*s,st*1.0,0.09*s,0,C('#6aa857'),(rnd()-0.5)*0.15,(rnd()-0.5)*0.15);
+  put(stalks||P.stalk,x,y,z,0.09*s,st*1.0,0.09*s,0,C('#6aa857'),(rnd()-0.5)*0.15,(rnd()-0.5)*0.15);
   for(let k=0;k<3;k++){ const l=new THREE.Mesh(heartGeo,lm); l.castShadow=true; l.position.y=st; l.rotation.set(0,k*2.094,0); l.scale.setScalar(s*0.62); g.add(l); }
   return g; }
 
@@ -282,7 +283,7 @@ const petalGeo=(()=>{ const g=new THREE.PlaneGeometry(0.16,1,1,4); g.translate(0
 const fluffTex=alphaTex(128,(u,v)=>{ const dx=u-0.5, dy=v-0.5, r=Math.hypot(dx,dy)*2, a=Math.atan2(dy,dx); return r<1&&(r>0.15?Math.abs(Math.sin(a*14))>0.82-r*0.12:1)?1:0; });
 const fluffMat=new THREE.MeshBasicMaterial({map:fluffTex,alphaTest:0.5,side:THREE.DoubleSide,color:0xfdfcf6});
 const DAND=[];
-function dandelion(x,y,z,h,seedy,parent){ const g=new THREE.Group(); g.position.set(x,y,z); (parent||scene).add(g); const lean=(rnd()-0.5)*0.12, lean2=(rnd()-0.5)*0.12;
+function dandelion(x,y,z,h,seedy,parent,unlisted){ const g=new THREE.Group(); g.position.set(x,y,z); (parent||scene).add(g); const lean=(rnd()-0.5)*0.12, lean2=(rnd()-0.5)*0.12;
   const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,0,0),new THREE.Vector3(lean*h*0.3,h*0.35,lean2*h*0.2),new THREE.Vector3(lean*h*0.8,h*0.7,lean2*h*0.6),new THREE.Vector3(lean*h,h,lean2*h)]);
   part(new THREE.TubeGeometry(curve,16,h*0.012,8),toon({color:'#7fae4e'}),0,0,0,g);
   const top=curve.getPoint(1), head=new THREE.Group(); head.position.copy(top); g.add(head); const R=h*0.11;
@@ -298,7 +299,7 @@ function dandelion(x,y,z,h,seedy,parent){ const g=new THREE.Group(); g.position.
   { const lv=[]; for(let k=0;k<5;k++){ const lg=new THREE.PlaneGeometry(h*0.07,h*0.42,1,6); lg.translate(0,h*0.21,0);   /* toothed leaves at the foot */
       celDeform(lg,(v)=>{ const t=v.y/(h*0.42); v.x*=(1-t*0.6)*(1+0.35*Math.sign(Math.sin(t*28))); v.z=-0.3*v.y*t; }); lv.push([lg,at(o=>{ o.rotation.set(-1.0,k*1.26,0,'YXZ'); })]); }
     const lm=new THREE.Mesh(mergeGeos(lv),toon({color:'#5d9b4f',side:THREE.DoubleSide})); lm.castShadow=true; g.add(lm); }
-  DAND.push({g,head,top:g.position.clone().add(top),R,seedy}); return g; }
+  if(!unlisted) DAND.push({g,head,top:g.position.clone().add(top),R,seedy}); return g; }
 
 /* outside the boards: dandelions and clover standing up out of the grass, close enough to tower over Lennon */
 { const ring=(n,r0,r1,f)=>{ for(let i=0;i<n;i++){ const side=i%4, u=(rnd()*2-1)*(HALF+20), out=r0+rnd()*(r1-r0); f(side<2?u:(side===2?-out:out),side<2?(side===0?-out:out):u); } };
